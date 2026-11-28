@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentBusinessContext, getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import PrintButton from "./print-button";
+import PublicInvoiceLinkManager from "./public-invoice-link-manager";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -45,6 +46,13 @@ export default async function PrintInvoicePage({ params }: PageProps) {
     notFound();
   }
 
+  const businessContext = await getCurrentBusinessContext();
+  const canManagePublicInvoiceLinks =
+    businessContext !== null &&
+    businessContext.business.id === invoice.business_id &&
+    (businessContext.membership.role === "owner" ||
+      businessContext.membership.role === "admin");
+
   // 2. Fetch business details
   const { data: business } = await supabase
     .from("businesses")
@@ -73,6 +81,12 @@ export default async function PrintInvoicePage({ params }: PageProps) {
         </a>
         <PrintButton />
       </div>
+
+      {canManagePublicInvoiceLinks && (
+        <div className="w-full max-w-2xl mb-6">
+          <PublicInvoiceLinkManager invoiceId={invoice.id} />
+        </div>
+      )}
 
       {/* Printable Invoice Container */}
       <div

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatCurrency } from "@/lib/utils";
+import { issuePublicInvoiceAccessToken } from "./actions";
 import { CheckCircle2, Printer, MessageSquare, ArrowRight, FileText, ArrowLeft, X } from "lucide-react";
 import Link from "next/link";
 
@@ -26,18 +27,52 @@ export default function InvoiceSuccessModal({
   customerName,
 }: Props) {
   const [whatsappStatus, setWhatsappStatus] = useState<string | null>(null);
+  const [whatsappError, setWhatsappError] = useState<string | null>(null);
+  const [isPreparingWhatsApp, setIsPreparingWhatsApp] = useState(false);
 
   if (!isOpen) return null;
 
-  function handleDirectWhatsApp() {
-    const cleanPhone = customerPhone.replace(/\D/g, "");
-    const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-    const billUrl = `${window.location.origin}/invoices/${invoiceId}/print`;
-    const message = encodeURIComponent(
-      `Hello ${customerName || "Valued Customer"}! 🙏\n\nThank you for shopping with us!\nYour Tax Invoice *${invoiceNumber}* for *₹${grandTotal.toFixed(2)}* is ready.\n\n📄 View / Download your Bill PDF here:\n${billUrl}\n\nHave a wonderful day!`
-    );
-    window.open(`https://wa.me/${formattedPhone}?text=${message}`, "_blank");
-    setWhatsappStatus("WhatsApp window opened with bill invoice!");
+  async function handleDirectWhatsApp() {
+    if (isPreparingWhatsApp) return;
+
+    const whatsappWindow = window.open("about:blank", "_blank");
+    if (!whatsappWindow) {
+      setWhatsappError("Allow pop-ups to open WhatsApp and share the invoice.");
+      return;
+    }
+
+    whatsappWindow.opener = null;
+    setIsPreparingWhatsApp(true);
+    setWhatsappError(null);
+    setWhatsappStatus(null);
+
+    try {
+      const linkResult = await issuePublicInvoiceAccessToken(invoiceId);
+      if (!linkResult.success) {
+        whatsappWindow.close();
+        setWhatsappError(linkResult.error);
+        return;
+      }
+
+      const cleanPhone = customerPhone.replace(/\D/g, "");
+      const formattedPhone =
+        cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+      const billUrl = new URL(
+        linkResult.urlPath,
+        window.location.origin
+      ).toString();
+      const message = encodeURIComponent(
+        `Hello ${customerName || "Valued Customer"}! 🙏\n\nThank you for shopping with us!\nYour Tax Invoice *${invoiceNumber}* for *₹${grandTotal.toFixed(2)}* is ready.\n\n📄 View / Download your Bill PDF here:\n${billUrl}\n\nHave a wonderful day!`
+      );
+      whatsappWindow.location.href =
+        `https://wa.me/${formattedPhone}?text=${message}`;
+      setWhatsappStatus("WhatsApp opened with the secure invoice link.");
+    } catch {
+      whatsappWindow.close();
+      setWhatsappError("Could not prepare a secure invoice link. No message was opened.");
+    } finally {
+      setIsPreparingWhatsApp(false);
+    }
   }
 
   function handlePrint() {
@@ -94,14 +129,25 @@ export default function InvoiceSuccessModal({
             {whatsappStatus}
           </div>
         )}
+        {whatsappError && (
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800">
+            {whatsappError}
+          </div>
+        )}
 
         <div className="space-y-2.5">
           <button
             onClick={handleDirectWhatsApp}
+            disabled={isPreparingWhatsApp}
+            aria-busy={isPreparingWhatsApp}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400 bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700"
           >
             <MessageSquare className="w-4 h-4" />
-            <span>Send Bill to WhatsApp (Automatic to {customerPhone})</span>
+            <span>
+              {isPreparingWhatsApp
+                ? "Preparing secure link..."
+                : `Send Bill to WhatsApp (to ${customerPhone})`}
+            </span>
           </button>
 
           <button

@@ -159,6 +159,69 @@ export async function sendUtilityInvoiceTemplate(params: {
   }
 }
 
+export async function sendPublicInvoiceLinkMessage(params: {
+  recipientPhone: string;
+  customerName: string;
+  invoiceNumber: string;
+  invoiceUrl: string;
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const config = getWhatsAppConfig();
+  if (!config.phoneNumberId || !config.accessToken) {
+    return {
+      success: false,
+      error: "WhatsApp Cloud API credentials are not configured.",
+    };
+  }
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: sanitizePhoneNumber(params.recipientPhone),
+    type: "text",
+    text: {
+      preview_url: false,
+      body: `Hello ${params.customerName}, your invoice ${params.invoiceNumber} is ready: ${params.invoiceUrl}`,
+    },
+  };
+
+  try {
+    const response = await fetch(
+      `https://graph.facebook.com/v21.0/${config.phoneNumberId}/messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.accessToken}`,
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+
+    if (!response.ok) {
+      return {
+        success: false,
+        error: `WhatsApp could not deliver the public invoice link (${response.status}).`,
+      };
+    }
+
+    const result = await response.json();
+    const messageId = result.messages?.[0]?.id;
+    if (typeof messageId !== "string") {
+      return {
+        success: false,
+        error: "WhatsApp did not confirm delivery of the public invoice link.",
+      };
+    }
+
+    return { success: true, messageId };
+  } catch {
+    return {
+      success: false,
+      error: "WhatsApp could not deliver the public invoice link.",
+    };
+  }
+}
+
 export function verifyMetaSignature(
   rawBody: string,
   signatureHeader: string | null,

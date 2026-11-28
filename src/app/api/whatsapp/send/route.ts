@@ -1,18 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
+import { issuePublicInvoiceAccessTokenForCurrentUser } from "@/lib/public-invoice-access";
 import { createClient } from "@/lib/supabase/server";
 import {
   isWhatsAppConfigured,
   getWhatsAppConfig,
   uploadDocumentToMetaMedia,
   sendUtilityInvoiceTemplate,
+  sendPublicInvoiceLinkMessage,
 } from "@/lib/whatsapp/client";
 import { generateInvoicePdfBuffer } from "@/lib/whatsapp/pdf-generator";
+
+function getPublicOrigin(request: NextRequest): string | null {
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+    process.env.NODE_ENV === "development"
+      ? request.nextUrl.origin
+      : undefined,
+  ];
+
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+
+    try {
+      const url = new URL(
+        candidate.includes("://") ? candidate : `https://${candidate}`
+      );
+      if (
+        (url.protocol === "https:" ||
+          (process.env.NODE_ENV === "development" &&
+            url.protocol === "http:")) &&
+        !url.username &&
+        !url.password
+      ) {
+        return url.origin;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
 
 export async function POST(request: NextRequest) {
   const context = await getCurrentBusinessContext();
   if (!context) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (
+    context.membership.role !== "owner" &&
+    context.membership.role !== "admin"
+  ) {
+    return NextResponse.json(
+      { error: "Only business owners and admins can share public invoice links." },
+      { status: 403 }
+    );
   }
 
   const body = await request.json();
@@ -136,6 +181,29 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  const publicOrigin = getPublicOrigin(request);
+  if (!publicOrigin) {
+    if (logId) {
+      await supabase
+        .from("whatsapp_message_logs")
+        .update({
+          status: "failed",
+          error_message:
+            "Secure public invoice links are not configured; no message was sent.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", logId);
+    }
+
+    return NextResponse.json(
+      {
+        error:
+          "Secure public invoice links are not configured. No message was sent.",
+      },
+      { status: 503 }
+    );
+  }
+
   // 4. Generate PDF buffer server-side
   const pdfBuffer = generateInvoicePdfBuffer({
     businessName: context.business.name,
@@ -185,6 +253,36 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const linkResult = await issuePublicInvoiceAccessTokenForCurrentUser(
+    invoice.id
+  );
+  if (!linkResult.success) {
+    if (logId) {
+      await supabase
+        .from("whatsapp_message_logs")
+        .update({
+          status: "failed",
+          error_message:
+            "Secure invoice link could not be issued; no message was sent.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", logId);
+    }
+
+    return NextResponse.json(
+      {
+        error:
+          "Could not prepare a secure invoice link. No WhatsApp message was sent.",
+      },
+      { status: 409 }
+    );
+  }
+
+  const publicInvoiceUrl = new URL(
+    linkResult.urlPath,
+    publicOrigin
+  ).toString();
+
   // 6. Send utility template document message
   const sendResult = await sendUtilityInvoiceTemplate({
     recipientPhone,
@@ -214,6 +312,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const linkSendResult = await sendPublicInvoiceLinkMessage({
+    recipientPhone,
+    customerName: invoice.customer_name_snapshot,
+    invoiceNumber: invoice.invoice_number,
+    invoiceUrl: publicInvoiceUrl,
+  });
+
+  if (!linkSendResult.success) {
+    if (logId) {
+      await supabase
+        .from("whatsapp_message_logs")
+        .update({
+          status: "sent",
+          error_message:
+            "Invoice PDF was sent, but the public invoice link message could not be delivered.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", logId);
+    }
+
+    return NextResponse.json({
+      success: true,
+      messageId: sendResult.messageId,
+      status: "sent",
+      publicLinkSent: false,
+      warning: "Invoice PDF sent, but the public link message was not delivered.",
+    });
+  }
+
   // 7. Update log status to 'sent'
   if (logId) {
     await supabase
@@ -230,6 +357,7 @@ export async function POST(request: NextRequest) {
     success: true,
     messageId: sendResult.messageId,
     status: "sent",
+    publicLinkSent: true,
   });
 }
 

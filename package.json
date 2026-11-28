@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:public-invoice-access": "node --test tests/public-invoice-access.test.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",

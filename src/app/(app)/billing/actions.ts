@@ -2,7 +2,73 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
+import { issuePublicInvoiceAccessTokenForCurrentUser } from "@/lib/public-invoice-access";
 import { revalidatePath } from "next/cache";
+
+const INVOICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function canManagePublicInvoiceLinks(role: string) {
+  return role === "owner" || role === "admin";
+}
+
+function logPublicInvoiceLinkFailure(
+  operation: string,
+  errorCode?: string
+) {
+  console.error(`[public-invoice-link] ${operation} failed`, {
+    code: errorCode ?? "unexpected_error",
+  });
+}
+
+export async function issuePublicInvoiceAccessToken(invoiceId: string) {
+  return issuePublicInvoiceAccessTokenForCurrentUser(invoiceId);
+}
+
+export async function revokePublicInvoiceAccessToken(invoiceId: string) {
+  if (!INVOICE_ID_PATTERN.test(invoiceId)) {
+    return { success: false as const, error: "Invalid invoice." };
+  }
+
+  const context = await getCurrentBusinessContext();
+  if (!context) {
+    return { success: false as const, error: "Unauthorized." };
+  }
+  if (!canManagePublicInvoiceLinks(context.membership.role)) {
+    return {
+      success: false as const,
+      error: "Only business owners and admins can manage public invoice links.",
+    };
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc(
+      "revoke_public_invoice_access_token",
+      { p_invoice_id: invoiceId }
+    );
+
+    if (error || typeof data !== "boolean") {
+      logPublicInvoiceLinkFailure("revoke", error?.code);
+      return {
+        success: false as const,
+        error: "Could not revoke the public link. Verify invoice access, then try again.",
+      };
+    }
+
+    revalidatePath(`/invoices/${invoiceId}/print`);
+    return { success: true as const, revoked: data };
+  } catch (error: unknown) {
+    logPublicInvoiceLinkFailure(
+      "revoke",
+      error instanceof Error ? error.name : undefined
+    );
+    return {
+      success: false as const,
+      error: "Could not revoke the public link. Please try again.",
+    };
+  }
+}
 
 export interface InvoiceItemInput {
   productId: string;
