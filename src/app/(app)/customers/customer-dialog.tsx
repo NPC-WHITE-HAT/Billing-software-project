@@ -106,11 +106,14 @@ function CustomerFormInner({
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+          <label htmlFor="customer-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
             Customer Name *
           </label>
           <input
+            id="customer-name"
+            name="name"
             type="text"
+            autoComplete="name"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -120,11 +123,14 @@ function CustomerFormInner({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+          <label htmlFor="customer-phone" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
             Phone Number (WhatsApp) *
           </label>
           <input
+            id="customer-phone"
+            name="phone"
             type="tel"
+            autoComplete="tel"
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -134,11 +140,14 @@ function CustomerFormInner({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+          <label htmlFor="customer-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
             Email (Optional)
           </label>
           <input
+            id="customer-email"
+            name="email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ananya@example.com"
@@ -147,11 +156,14 @@ function CustomerFormInner({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+          <label htmlFor="customer-address" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
             Address / Area (Optional)
           </label>
           <input
+            id="customer-address"
+            name="address"
             type="text"
+            autoComplete="street-address"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="e.g. Gandhi Nagar, 2nd Cross"
@@ -161,8 +173,10 @@ function CustomerFormInner({
 
         {/* WhatsApp Consent */}
         <div className="p-3.5 rounded-xl border border-slate-800 bg-slate-800/40">
-          <label className="flex items-start gap-3 cursor-pointer">
+          <label htmlFor="customer-whatsapp-consent" className="flex items-start gap-3 cursor-pointer">
             <input
+              id="customer-whatsapp-consent"
+              name="whatsappConsent"
               type="checkbox"
               checked={whatsappConsent}
               onChange={(e) => setWhatsappConsent(e.target.checked)}

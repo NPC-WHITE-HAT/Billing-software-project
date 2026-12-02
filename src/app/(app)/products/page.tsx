@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { getCurrentBusinessContext } from "@/lib/auth";
+import { requireBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ProductTable from "./product-table";
 
@@ -28,10 +27,7 @@ export const metadata = {
 };
 
 export default async function ProductsPage() {
-  const context = await getCurrentBusinessContext();
-  if (!context) {
-    redirect("/onboarding");
-  }
+  const context = await requireBusinessContext("/products");
 
   const supabase = await createClient();
   const businessId = context.business.id;
@@ -130,6 +126,7 @@ export default async function ProductsPage() {
       <ProductTable
         initialProducts={formattedProducts}
         categories={categories || []}
+        businessName={context.business.name}
       />
     </div>
   );

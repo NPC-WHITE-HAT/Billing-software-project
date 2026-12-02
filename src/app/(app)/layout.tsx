@@ -1,7 +1,18 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getCurrentBusinessContext } from "@/lib/auth";
 import Sidebar from "@/components/layout/sidebar";
 import Topbar from "@/components/layout/topbar";
+
+export const metadata: Metadata = {
+  title: "Qelanto Business OS",
+  description: "Retail billing, inventory, and business management.",
+  icons: {
+    icon: "/logo.jpg",
+    shortcut: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
+};
 
 export default async function AppLayout({
   children,

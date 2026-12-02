@@ -3,7 +3,10 @@
 import { useState, useMemo } from "react";
 import { formatCurrency } from "@/lib/utils";
 import ProductDialog, { CategoryOption, ProductItem } from "./product-dialog";
-import { archiveProduct } from "./actions";
+import { archiveProduct, bulkImportProducts, type ProductImportMeta } from "./actions";
+import ExcelImportModal from "@/components/import/excel-import-modal";
+import { parseProductSpreadsheet } from "@/lib/import/spreadsheet";
+import type { BulkProductInput } from "@/lib/import/schemas";
 import {
   Search,
   Plus,
@@ -13,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Filter,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface ProductRow extends ProductItem {
@@ -25,15 +29,17 @@ interface ProductRow extends ProductItem {
 interface Props {
   initialProducts: ProductRow[];
   categories: CategoryOption[];
+  businessName: string;
 }
 
-export default function ProductTable({ initialProducts, categories }: Props) {
+export default function ProductTable({ initialProducts, categories, businessName }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
 
   const [categoriesList, setCategoriesList] = useState<CategoryOption[]>(categories);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<ProductItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -100,9 +106,12 @@ export default function ProductTable({ initialProducts, categories }: Props) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" aria-hidden="true" />
           <input
+            id="products-search"
+            name="productsSearch"
             type="text"
+            aria-label="Search products by name or SKU"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by product name or SKU..."
@@ -113,8 +122,11 @@ export default function ProductTable({ initialProducts, categories }: Props) {
         {/* Filters & Add Product */}
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <Filter className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             <select
+              id="products-category-filter"
+              name="categoryFilter"
+              aria-label="Filter by product category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="bg-transparent text-white focus:outline-none"
@@ -130,6 +142,9 @@ export default function ProductTable({ initialProducts, categories }: Props) {
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300">
             <select
+              id="products-stock-filter"
+              name="stockFilter"
+              aria-label="Filter by stock status"
               value={stockFilter}
               onChange={(e) => setStockFilter(e.target.value)}
               className="bg-transparent text-white focus:outline-none"
@@ -141,10 +156,20 @@ export default function ProductTable({ initialProducts, categories }: Props) {
           </div>
 
           <button
-            onClick={handleOpenCreate}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition"
+            type="button"
+            onClick={() => setIsImportOpen(true)}
+            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Import Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Product</span>
           </button>
         </div>
@@ -246,13 +271,56 @@ export default function ProductTable({ initialProducts, categories }: Props) {
         )}
       </div>
 
-      {/* Modal Dialog */}
+      {/* Modal Dialogs */}
       <ProductDialog
         isOpen={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}
         productToEdit={productToEdit}
         categories={categoriesList}
         onCategoryAdded={(newCat) => setCategoriesList((prev) => [...prev, newCat])}
+      />
+
+      <ExcelImportModal<BulkProductInput, ProductImportMeta>
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        businessName={businessName}
+        title="Bulk Import Products (Excel / CSV)"
+        subtitle="Upload your existing product catalog with SKUs, prices, and opening stock"
+        entityPluralLabel="products"
+        duplicateKeyLabel="SKUs"
+        templateFileName="qelanto-products-template.xlsx"
+        templateSheetName="Products"
+        templateHeaders={[
+          "Product Name",
+          "SKU",
+          "Category",
+          "Selling Price",
+          "Purchase Cost",
+          "Stock Quantity",
+          "Low Stock Alert",
+        ]}
+        sampleRows={[
+          ["Slim Fit Linen Shirt", "SHRT-LIN-01", "Men's Wear", 1299, 750, 25, 5],
+          ["Classic Denim Jeans", "JEAN-DNM-02", "Denim", 1899, 1100, 18, 4],
+        ]}
+        previewColumns={[
+          { key: "name", label: "Product Name", render: (r) => <span className="font-medium text-slate-900">{r.name}</span> },
+          { key: "sku", label: "SKU", render: (r) => <span className="font-mono text-blue-700">{r.sku}</span> },
+          { key: "category", label: "Category", render: (r) => r.categoryName || "Uncategorized" },
+          { key: "price", label: "Selling Price", align: "right", render: (r) => <span className="font-mono">{formatCurrency(r.sellingPrice)}</span> },
+          { key: "stock", label: "Stock", align: "center", render: (r) => <span className="font-mono">{r.stockQuantity}</span> },
+        ]}
+        parseFile={parseProductSpreadsheet}
+        onConfirmImport={bulkImportProducts}
+        onImportSuccess={(result) => {
+          const created = result.meta?.createdCategories || [];
+          if (created.length > 0) {
+            setCategoriesList((prev) => {
+              const existingIds = new Set(prev.map((c) => c.id));
+              return [...prev, ...created.filter((c) => !existingIds.has(c.id))];
+            });
+          }
+        }}
       />
     </div>
   );

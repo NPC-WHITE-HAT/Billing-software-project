@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 
 export interface CurrentBusinessContext {
@@ -143,3 +144,25 @@ async function fetchCurrentBusinessContext(): Promise<CurrentBusinessContext | n
 }
 
 export const getCurrentBusinessContext = cache(fetchCurrentBusinessContext);
+
+/**
+ * Resolves the authenticated user's active business context for `(app)` routes,
+ * redirecting unauthenticated requests to `/login` before checking `/onboarding`.
+ */
+export async function requireBusinessContext(
+  nextPath?: string
+): Promise<CurrentBusinessContext> {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect(
+      nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"
+    );
+  }
+
+  const context = await getCurrentBusinessContext();
+  if (!context) {
+    redirect("/onboarding");
+  }
+
+  return context;
+}

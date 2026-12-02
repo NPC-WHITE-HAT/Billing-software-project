@@ -1,8 +1,19 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getCurrentBusinessContext } from "@/lib/auth";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Zap, FileSpreadsheet, MessageSquare } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Qelanto Business OS",
+  description: "Retail billing, inventory, and business management.",
+  icons: {
+    icon: "/logo.jpg",
+    shortcut: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
+};
 
 export default async function HomePage() {
   const user = await getCurrentUser();

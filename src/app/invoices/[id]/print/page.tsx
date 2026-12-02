@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentBusinessContext, getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import PrintButton from "./print-button";
 import PublicInvoiceLinkManager from "./public-invoice-link-manager";
+
+export const metadata: Metadata = {
+  title: "Invoice",
+};
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -120,7 +125,7 @@ export default async function PrintInvoicePage({ params }: PageProps) {
 
           <div className="text-right">
             <span className="inline-block px-3 py-1 rounded-md bg-slate-900 text-white print:bg-black text-xs font-bold uppercase tracking-wider">
-              Tax Invoice
+              Invoice
             </span>
             <div className="mt-2 font-mono font-bold text-sm text-slate-900">
               {invoice.invoice_number}
@@ -223,7 +228,7 @@ export default async function PrintInvoicePage({ params }: PageProps) {
 
             {invoice.tax_amount > 0 && (
               <div className="flex justify-between text-slate-600">
-                <span>GST / Tax ({invoice.tax_rate}%):</span>
+                <span>GST ({invoice.tax_rate}%):</span>
                 <span className="font-mono font-semibold">
                   + {formatCurrency(invoice.tax_amount)}
                 </span>

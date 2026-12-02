@@ -36,14 +36,14 @@ export function generateInvoicePdfBuffer(data: InvoicePdfData): Buffer {
   const pageWidth = doc.internal.pageSize.getWidth();
   let y = 20;
 
-  // Header: Business Name & Tax Invoice Label
+  // Header: Business Name & Invoice Label
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
   doc.text(data.businessName || "Retail Store", 15, y);
 
   doc.setFontSize(11);
   doc.setTextColor(59, 130, 246); // Blue
-  doc.text("TAX INVOICE", pageWidth - 15, y, { align: "right" });
+  doc.text("INVOICE", pageWidth - 15, y, { align: "right" });
 
   doc.setTextColor(100, 116, 139); // Slate 500
   doc.setFont("helvetica", "normal");

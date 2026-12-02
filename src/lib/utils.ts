@@ -14,6 +14,7 @@ export function formatDate(dateString: string | null | undefined): string {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -28,6 +29,7 @@ export function formatShortDate(dateString: string | null | undefined): string {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "numeric",
     month: "short",
     year: "numeric",

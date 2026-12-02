@@ -3,6 +3,10 @@
 import { useState, useMemo } from "react";
 import CustomerDialog, { CustomerItem } from "./customer-dialog";
 import CustomerHistoryModal from "./customer-history-modal";
+import { bulkImportCustomers } from "./actions";
+import ExcelImportModal from "@/components/import/excel-import-modal";
+import { parseCustomerSpreadsheet } from "@/lib/import/spreadsheet";
+import type { BulkCustomerInput } from "@/lib/import/schemas";
 import {
   Search,
   Plus,
@@ -14,17 +18,20 @@ import {
   Phone,
   Mail,
   MapPin,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface Props {
   initialCustomers: CustomerItem[];
+  businessName: string;
 }
 
-export default function CustomerTable({ initialCustomers }: Props) {
+export default function CustomerTable({ initialCustomers, businessName }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
   const [consentFilter, setConsentFilter] = useState("all");
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<CustomerItem | null>(null);
 
   const [historyCustomer, setHistoryCustomer] = useState<CustomerItem | null>(null);
@@ -66,9 +73,12 @@ export default function CustomerTable({ initialCustomers }: Props) {
       {/* Search & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" aria-hidden="true" />
           <input
+            id="customers-search"
+            name="customersSearch"
             type="text"
+            aria-label="Search customers by name or phone"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by customer name or phone..."
@@ -79,6 +89,9 @@ export default function CustomerTable({ initialCustomers }: Props) {
         <div className="flex items-center gap-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300">
             <select
+              id="customers-consent-filter"
+              name="consentFilter"
+              aria-label="Filter customers by WhatsApp consent"
               value={consentFilter}
               onChange={(e) => setConsentFilter(e.target.value)}
               className="bg-transparent text-white focus:outline-none"
@@ -90,10 +103,20 @@ export default function CustomerTable({ initialCustomers }: Props) {
           </div>
 
           <button
-            onClick={handleOpenCreate}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition"
+            type="button"
+            onClick={() => setIsImportOpen(true)}
+            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Import Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Customer</span>
           </button>
         </div>
@@ -206,6 +229,47 @@ export default function CustomerTable({ initialCustomers }: Props) {
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
         customer={historyCustomer}
+      />
+
+      <ExcelImportModal<BulkCustomerInput>
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        businessName={businessName}
+        title="Bulk Import Customers (Excel / CSV)"
+        subtitle="Upload existing shop customers with WhatsApp mobile numbers and consent status"
+        entityPluralLabel="customers"
+        duplicateKeyLabel="phone numbers"
+        templateFileName="qelanto-customers-template.xlsx"
+        templateSheetName="Customers"
+        templateHeaders={[
+          "Customer Name",
+          "Phone",
+          "Email",
+          "Address",
+          "WhatsApp Consent",
+        ]}
+        sampleRows={[
+          ["Ananya Sharma", "9876543210", "ananya@example.com", "T. Nagar, Chennai", "Yes"],
+          ["Vikram Mehta", "9123456789", "", "Anna Nagar, Chennai", "Yes"],
+        ]}
+        previewColumns={[
+          { key: "name", label: "Customer Name", render: (r) => <span className="font-medium text-slate-900">{r.name}</span> },
+          { key: "phone", label: "Phone", render: (r) => <span className="font-mono text-blue-700">{r.phone}</span> },
+          { key: "email", label: "Email", render: (r) => r.email || "-" },
+          { key: "address", label: "Address", render: (r) => r.address || "-" },
+          {
+            key: "consent",
+            label: "WhatsApp",
+            align: "center",
+            render: (r) => (
+              <span className={`text-[11px] font-semibold ${r.whatsappConsent ? "text-emerald-700" : "text-slate-500"}`}>
+                {r.whatsappConsent ? "Consented" : "Opted Out"}
+              </span>
+            ),
+          },
+        ]}
+        parseFile={parseCustomerSpreadsheet}
+        onConfirmImport={bulkImportCustomers}
       />
     </div>
   );

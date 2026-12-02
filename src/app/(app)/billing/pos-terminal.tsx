@@ -91,6 +91,7 @@ export default function PosTerminal({
     customerName: string;
     customerPhone: string;
     hasConsent: boolean;
+    items: Array<{ name: string; quantity: number; lineTotal: number }>;
   } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -266,6 +267,11 @@ export default function PosTerminal({
         customerName: custName,
         customerPhone: cleanPhone,
         hasConsent,
+        items: cart.map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          lineTotal: i.quantity * i.unitPrice,
+        })),
       });
 
       clearCart();
@@ -299,8 +305,10 @@ export default function PosTerminal({
         {/* Catalog Search & Category Tabs */}
         <div className="space-y-4 border-b border-slate-200 bg-white p-4 sm:p-5">
           <div className="relative">
-            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
             <input
+              id="pos-product-search"
+              name="productSearch"
               ref={searchInputRef}
               type="text"
               value={searchTerm}
@@ -424,6 +432,8 @@ export default function PosTerminal({
           <div className="space-y-1.5">
             <div className="min-w-0">
               <select
+                id="pos-customer-select"
+                name="customerId"
                 value={selectedCustomerId}
                 onChange={(e) => setSelectedCustomerId(e.target.value)}
                 aria-label="Select customer"
@@ -442,6 +452,8 @@ export default function PosTerminal({
               <div className="space-y-1.5">
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   <input
+                    id="pos-walkin-name"
+                    name="walkinName"
                     type="text"
                     value={walkinName}
                     onChange={(e) => setWalkinName(e.target.value)}
@@ -451,6 +463,8 @@ export default function PosTerminal({
                   />
                   <div className="relative">
                     <input
+                      id="pos-walkin-phone"
+                      name="walkinPhone"
                       type="tel"
                       value={walkinPhone}
                       maxLength={10}
@@ -561,6 +575,8 @@ export default function PosTerminal({
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <input
+                        id={`pos-item-qty-${item.productId}`}
+                        name={`quantity_${item.productId}`}
                         type="number"
                         min="1"
                         value={item.quantity}
@@ -608,7 +624,14 @@ export default function PosTerminal({
           {/* Subtotal, Discount & Tax breakdown */}
           <div className="space-y-1.5 text-xs text-slate-600 sm:space-y-2 sm:text-sm">
             <div className="flex items-center justify-between gap-3">
-              <span>Subtotal ({cart.reduce((s, i) => s + i.quantity, 0)} items)</span>
+              {(() => {
+                const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
+                return (
+                  <span>
+                    Subtotal ({totalQty} {totalQty === 1 ? "item" : "items"})
+                  </span>
+                );
+              })()}
               <span className="font-mono font-semibold text-slate-800">
                 {formatCurrency(subtotal)}
               </span>
@@ -616,10 +639,12 @@ export default function PosTerminal({
 
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <Percent className="h-3.5 w-3.5" /> Discount (₹)
+                <Percent className="h-3.5 w-3.5" aria-hidden="true" /> Discount (₹)
               </span>
               <div className="w-28">
                 <input
+                  id="pos-discount-amount"
+                  name="discountAmount"
                   type="number"
                   min="0"
                   step="1"
@@ -695,6 +720,8 @@ export default function PosTerminal({
 
             {paymentMethod !== "cash" && (
               <input
+                id="pos-payment-reference"
+                name="paymentReference"
                 type="text"
                 value={paymentReference}
                 onChange={(e) => setPaymentReference(e.target.value)}
@@ -747,6 +774,7 @@ export default function PosTerminal({
           customerName={completedInvoice.customerName}
           customerPhone={completedInvoice.customerPhone}
           hasWhatsappConsent={completedInvoice.hasConsent}
+          items={completedInvoice.items}
         />
       )}
 

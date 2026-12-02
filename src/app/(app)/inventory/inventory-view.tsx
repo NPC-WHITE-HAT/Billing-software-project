@@ -241,9 +241,12 @@ export default function InventoryView({
 
         {/* Search */}
         <div className="relative max-w-xs w-full">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
           <input
+            id="inventory-search"
+            name="inventorySearch"
             type="text"
+            aria-label="Search inventory or movements"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={

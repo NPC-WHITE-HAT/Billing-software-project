@@ -15,6 +15,7 @@ interface Props {
   customerPhone: string;
   customerName?: string | null;
   hasWhatsappConsent?: boolean;
+  items?: Array<{ name: string; quantity?: number; lineTotal?: number }>;
 }
 
 export default function InvoiceSuccessModal({
@@ -25,6 +26,7 @@ export default function InvoiceSuccessModal({
   grandTotal,
   customerPhone,
   customerName,
+  items,
 }: Props) {
   const [whatsappStatus, setWhatsappStatus] = useState<string | null>(null);
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
@@ -61,8 +63,18 @@ export default function InvoiceSuccessModal({
         linkResult.urlPath,
         window.location.origin
       ).toString();
+      const productSummary =
+        items && items.length > 0
+          ? items
+              .map((item) =>
+                item.quantity && item.quantity > 1
+                  ? `${item.name} x${item.quantity}`
+                  : item.name
+              )
+              .join(", ")
+          : `Invoice ${invoiceNumber}`;
       const message = encodeURIComponent(
-        `Hello ${customerName || "Valued Customer"}! 🙏\n\nThank you for shopping with us!\nYour Tax Invoice *${invoiceNumber}* for *₹${grandTotal.toFixed(2)}* is ready.\n\n📄 View / Download your Bill PDF here:\n${billUrl}\n\nHave a wonderful day!`
+        `Name: ${customerName || "Customer"}\nProduct: ${productSummary}\nPrice: ₹${grandTotal.toFixed(2)}\nInvoice: ${billUrl}`
       );
       whatsappWindow.location.href =
         `https://wa.me/${formattedPhone}?text=${message}`;
@@ -155,7 +167,7 @@ export default function InvoiceSuccessModal({
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700"
           >
             <Printer className="w-4 h-4" />
-            <span>Print / Save Tax Invoice (PDF)</span>
+            <span>Print / Save Invoice (PDF)</span>
           </button>
 
           <Link

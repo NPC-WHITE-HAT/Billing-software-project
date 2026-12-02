@@ -7,12 +7,16 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Customer Invoice | Qelanto",
-  description: "View your customer invoice.",
+  title: "Invoice",
+  description: "Customer invoice.",
   referrer: "no-referrer",
   robots: {
     index: false,
     follow: false,
+  },
+  openGraph: {
+    title: "Invoice",
+    description: "Customer invoice.",
   },
 };
 
@@ -218,154 +222,131 @@ export default async function PublicInvoicePage({ params }: PageProps) {
     .join(", ");
 
   return (
-    <main className="min-h-screen bg-slate-50 px-3 py-6 sm:px-6 sm:py-10">
-      <article className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <header className="border-b border-slate-200 px-5 py-6 sm:px-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
-                Tax invoice
+    <main className="min-h-screen bg-slate-100 text-slate-900 print:bg-white print:text-black py-8 px-4 flex flex-col items-center">
+      <article className="w-full max-w-2xl bg-white border border-slate-300 print:border-none p-6 sm:p-8 rounded-2xl shadow-lg print:shadow-none print:p-0">
+        {/* Header */}
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between border-b border-slate-300 pb-6">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 break-words">
+              {invoice.business.name}
+            </h1>
+            {address && (
+              <p className="text-xs text-slate-600 mt-1 max-w-xs leading-relaxed">
+                {address}
               </p>
-              <h1 className="mt-2 break-words text-2xl font-bold text-slate-950">
-                {invoice.business.name}
-              </h1>
-              {address && (
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
-                  {address}
-                </p>
-              )}
-              {invoice.business.phone && (
-                <p className="mt-1 text-sm text-slate-600">
-                  {invoice.business.phone}
-                </p>
-              )}
-              {invoice.business.gstin && (
-                <p className="mt-1 text-xs font-medium text-slate-600">
-                  GSTIN: {invoice.business.gstin}
-                </p>
-              )}
+            )}
+            <p className="text-xs text-slate-600 mt-0.5">
+              Phone: {invoice.business.phone || "-"}
+            </p>
+            {invoice.business.gstin && (
+              <p className="text-xs font-mono font-bold text-slate-800 mt-1">
+                GSTIN: {invoice.business.gstin}
+              </p>
+            )}
+          </div>
+
+          <div className="shrink-0 sm:text-right">
+            <span className="inline-block px-3 py-1 rounded-md bg-slate-900 text-white print:bg-black text-xs font-bold uppercase tracking-wider">
+              INVOICE
+            </span>
+            <div className="mt-2 font-mono font-bold text-sm text-slate-900 break-all">
+              {invoice.invoiceNumber}
             </div>
-            <div className="shrink-0 rounded-xl bg-slate-50 px-4 py-3 sm:text-right">
-              <p className="text-xs font-medium text-slate-500">Invoice number</p>
-              <p className="mt-1 break-all font-mono text-sm font-bold text-slate-900">
-                {invoice.invoiceNumber}
-              </p>
-              <p className="mt-2 text-xs text-slate-600">
-                {formatDate(invoice.invoiceDate)}
-              </p>
+            <div className="text-xs text-slate-500 mt-0.5">
+              Date: {formatDate(invoice.invoiceDate)}
             </div>
           </div>
         </header>
 
-        <section className="border-b border-slate-200 px-5 py-5 sm:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Billed to
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">
+        {/* Customer Info */}
+        <section className="py-4 border-b border-slate-200 text-xs">
+          <span className="font-semibold text-slate-500 uppercase tracking-wider block mb-0.5">
+            Billed To:
+          </span>
+          <div className="font-bold text-sm text-slate-900">
             {invoice.customerName}
-          </p>
-        </section>
-
-        <section className="px-5 py-5 sm:px-8">
-          <h2 className="mb-3 text-sm font-bold text-slate-900">Items</h2>
-          <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th scope="col" className="py-3 pr-4 font-semibold">Item</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold">Qty</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold">Unit price</th>
-                  <th scope="col" className="py-3 pl-3 text-right font-semibold">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {invoice.items.map((item, index) => (
-                  <tr key={`${index}-${item.name}`}>
-                    <td className="py-3 pr-4 font-medium text-slate-900">
-                      {item.name}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-700">
-                      {item.quantity}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-700">
-                      {formatCurrency(item.unitPrice)}
-                    </td>
-                    <td className="py-3 pl-3 text-right font-semibold tabular-nums text-slate-900">
-                      {formatCurrency(item.totalPrice)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-
-          <ul className="space-y-3 sm:hidden">
-            {invoice.items.map((item, index) => (
-              <li
-                key={`${index}-${item.name}`}
-                className="rounded-xl border border-slate-200 p-3"
-              >
-                <p className="break-words text-sm font-semibold text-slate-900">
-                  {item.name}
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <p className="text-slate-500">Qty</p>
-                    <p className="mt-0.5 font-medium text-slate-800">
-                      {item.quantity}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500">Unit price</p>
-                    <p className="mt-0.5 font-medium text-slate-800">
-                      {formatCurrency(item.unitPrice)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500">Total</p>
-                    <p className="mt-0.5 font-semibold text-slate-900">
-                      {formatCurrency(item.totalPrice)}
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
 
-        <section className="border-t border-slate-200 bg-slate-50/70 px-5 py-5 sm:px-8">
-          <dl className="ml-auto w-full max-w-sm space-y-2 text-sm">
-            <div className="flex justify-between gap-4 text-slate-600">
-              <dt>Subtotal</dt>
-              <dd className="font-medium tabular-nums text-slate-900">
+        {/* Items Table */}
+        <section className="py-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b-2 border-slate-900 text-[11px] uppercase tracking-wider font-bold text-slate-800">
+                <th scope="col" className="py-2 w-8">#</th>
+                <th scope="col" className="py-2 pr-3">Item Description</th>
+                <th scope="col" className="py-2 px-2 text-right">Qty</th>
+                <th scope="col" className="py-2 px-2 text-right">Price</th>
+                <th scope="col" className="py-2 pl-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {invoice.items.map((item, index) => (
+                <tr key={`${index}-${item.name}`}>
+                  <td className="py-2.5 text-slate-500">{index + 1}</td>
+                  <td className="py-2.5 pr-3 font-semibold text-slate-900">
+                    {item.name}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono font-semibold tabular-nums">
+                    {item.quantity}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono tabular-nums">
+                    {formatCurrency(item.unitPrice)}
+                  </td>
+                  <td className="py-2.5 pl-2 text-right font-mono font-bold text-slate-900 tabular-nums">
+                    {formatCurrency(item.totalPrice)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        {/* Totals Section */}
+        <section className="border-t-2 border-slate-900 pt-4 flex justify-end">
+          <dl className="w-full sm:w-64 space-y-1.5 text-xs text-slate-700">
+            <div className="flex justify-between">
+              <dt>Subtotal:</dt>
+              <dd className="font-mono font-semibold tabular-nums">
                 {formatCurrency(invoice.subtotal)}
               </dd>
             </div>
+
             {invoice.discountAmount > 0 && (
-              <div className="flex justify-between gap-4 text-slate-600">
-                <dt>Discount</dt>
-                <dd className="font-medium tabular-nums text-slate-900">
-                  -{formatCurrency(invoice.discountAmount)}
+              <div className="flex justify-between text-emerald-700">
+                <dt>Discount Applied:</dt>
+                <dd className="font-mono font-semibold tabular-nums">
+                  - {formatCurrency(invoice.discountAmount)}
                 </dd>
               </div>
             )}
+
             {invoice.taxAmount > 0 && (
-              <div className="flex justify-between gap-4 text-slate-600">
-                <dt>Tax</dt>
-                <dd className="font-medium tabular-nums text-slate-900">
-                  {formatCurrency(invoice.taxAmount)}
+              <div className="flex justify-between text-slate-600">
+                <dt>GST:</dt>
+                <dd className="font-mono font-semibold tabular-nums">
+                  + {formatCurrency(invoice.taxAmount)}
                 </dd>
               </div>
             )}
-            <div className="flex justify-between gap-4 border-t border-slate-300 pt-3 text-base font-bold text-slate-950">
-              <dt>Total</dt>
-              <dd className="tabular-nums">{formatCurrency(invoice.grandTotal)}</dd>
+
+            <div className="border-t border-slate-300 pt-2 flex justify-between items-baseline text-sm font-bold text-slate-900">
+              <dt>Grand Total:</dt>
+              <dd className="text-lg font-black font-mono tabular-nums">
+                {formatCurrency(invoice.grandTotal)}
+              </dd>
             </div>
           </dl>
         </section>
 
-        <footer className="border-t border-slate-200 px-5 py-4 text-center text-xs text-slate-500 sm:px-8">
-          This invoice was shared securely by {invoice.business.name}.
+        {/* Footer Notes */}
+        <footer className="mt-8 pt-6 border-t border-slate-200 text-center text-[11px] text-slate-500 space-y-1">
+          <p className="font-semibold text-slate-700">
+            Thank you for shopping with us!
+          </p>
+          <p>
+            This is a computer-generated invoice. For exchange queries, please present this invoice within 7 days.
+          </p>
         </footer>
       </article>
     </main>

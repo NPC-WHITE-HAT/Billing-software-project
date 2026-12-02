@@ -113,11 +113,14 @@ export default function SettingsForm({ initialData }: Props) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-business-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Store Name *
             </label>
             <input
+              id="settings-business-name"
+              name="businessName"
               type="text"
+              autoComplete="organization"
               required
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
@@ -126,11 +129,14 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-phone" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Store Phone *
             </label>
             <input
+              id="settings-phone"
+              name="phone"
               type="tel"
+              autoComplete="tel"
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -139,11 +145,14 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Shop Email
             </label>
             <input
+              id="settings-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -151,11 +160,14 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-gstin" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               GSTIN
             </label>
             <input
+              id="settings-gstin"
+              name="gstin"
               type="text"
+              autoComplete="off"
               value={gstin}
               onChange={(e) => setGstin(e.target.value.toUpperCase())}
               placeholder="33AAAAA0000A1Z5"
@@ -164,11 +176,14 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-address" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Street Address
             </label>
             <input
+              id="settings-address"
+              name="address"
               type="text"
+              autoComplete="street-address"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -176,11 +191,14 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-city" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               City
             </label>
             <input
+              id="settings-city"
+              name="city"
               type="text"
+              autoComplete="address-level2"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
@@ -188,19 +206,27 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              State & PIN
+            <label htmlFor="settings-state" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+              State &amp; PIN
             </label>
             <div className="grid grid-cols-2 gap-2">
               <input
+                id="settings-state"
+                name="state"
                 type="text"
+                autoComplete="address-level1"
+                aria-label="State"
                 value={state}
                 onChange={(e) => setState(e.target.value)}
                 placeholder="State"
                 className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
               />
               <input
+                id="settings-pincode"
+                name="pincode"
                 type="text"
+                autoComplete="postal-code"
+                aria-label="PIN code"
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
                 placeholder="PIN"
@@ -215,15 +241,17 @@ export default function SettingsForm({ initialData }: Props) {
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-blue-400 uppercase tracking-wider">
           <FileText className="w-4 h-4" />
-          <span>Invoicing & Inventory Rules</span>
+          <span>Invoicing &amp; Inventory Rules</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-invoice-prefix" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Invoice Prefix
             </label>
             <input
+              id="settings-invoice-prefix"
+              name="invoicePrefix"
               type="text"
               required
               maxLength={8}
@@ -238,15 +266,18 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-tax-rate" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Tax Rate (%)
             </label>
             <div className="relative">
-              <Percent className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+              <Percent className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
               <input
+                id="settings-tax-rate"
+                name="taxRate"
                 type="number"
                 step="0.01"
                 min="0"
+                max="100"
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
                 className="w-full rounded-xl border border-slate-700 bg-slate-800 pl-9 pr-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
@@ -255,10 +286,12 @@ export default function SettingsForm({ initialData }: Props) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="settings-tax-label" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Tax Label
             </label>
             <input
+              id="settings-tax-label"
+              name="taxLabel"
               type="text"
               value={taxLabel}
               onChange={(e) => setTaxLabel(e.target.value)}
@@ -270,15 +303,17 @@ export default function SettingsForm({ initialData }: Props) {
 
         {/* Negative Stock Toggle */}
         <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/30 flex items-center justify-between">
-          <div>
+          <label htmlFor="settings-allow-negative-stock" className="cursor-pointer pr-4">
             <span className="text-xs font-semibold text-slate-200 block">
               Allow Negative Stock Invoicing
             </span>
             <span className="text-xs text-slate-400">
               When disabled, cashiers cannot bill items whose stock count is zero.
             </span>
-          </div>
+          </label>
           <input
+            id="settings-allow-negative-stock"
+            name="allowNegativeStock"
             type="checkbox"
             checked={allowNegativeStock}
             onChange={(e) => setAllowNegativeStock(e.target.checked)}

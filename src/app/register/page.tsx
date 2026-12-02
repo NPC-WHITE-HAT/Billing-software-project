@@ -141,10 +141,12 @@ export default function RegisterPage() {
 
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
+              <label htmlFor="register-full-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
                 Full Name
               </label>
               <input
+                id="register-full-name"
+                name="fullName"
                 type="text"
                 required
                 autoComplete="name"
@@ -156,10 +158,12 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
+              <label htmlFor="register-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
                 Email Address
               </label>
               <input
+                id="register-email"
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
@@ -171,10 +175,12 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
+              <label htmlFor="register-password" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
                 Password (min 8 characters)
               </label>
               <input
+                id="register-password"
+                name="password"
                 type="password"
                 required
                 minLength={8}
@@ -187,10 +193,12 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
+              <label htmlFor="register-confirm-password" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
                 Confirm Password
               </label>
               <input
+                id="register-confirm-password"
+                name="confirmPassword"
                 type="password"
                 required
                 minLength={8}

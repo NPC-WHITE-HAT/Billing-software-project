@@ -13,13 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Qelanto Business OS",
-  description: "Retail billing, inventory, and business management.",
-  icons: {
-    icon: "/logo.jpg",
-    shortcut: "/logo.jpg",
-    apple: "/logo.jpg",
-  },
+  title: "Invoice",
+  description: "Customer invoice.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

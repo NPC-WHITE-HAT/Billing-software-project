@@ -146,10 +146,12 @@ function ProductFormInner({
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Product Name *
             </label>
             <input
+              id="product-name"
+              name="name"
               type="text"
               required
               value={name}
@@ -160,10 +162,12 @@ function ProductFormInner({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-sku" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               SKU / Barcode *
             </label>
             <input
+              id="product-sku"
+              name="sku"
               type="text"
               required
               value={sku}
@@ -175,7 +179,7 @@ function ProductFormInner({
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider">
+              <label htmlFor={isCreatingCat ? "product-new-category" : "product-category"} className="block text-xs font-medium text-slate-300 uppercase tracking-wider">
                 Category
               </label>
               <button
@@ -190,6 +194,8 @@ function ProductFormInner({
             {isCreatingCat ? (
               <div className="flex items-center gap-1.5">
                 <input
+                  id="product-new-category"
+                  name="newCategory"
                   type="text"
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
@@ -213,6 +219,8 @@ function ProductFormInner({
               </div>
             ) : (
               <select
+                id="product-category"
+                name="categoryId"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
@@ -228,10 +236,12 @@ function ProductFormInner({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-selling-price" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Selling Price (₹) *
             </label>
             <input
+              id="product-selling-price"
+              name="sellingPrice"
               type="number"
               step="0.01"
               min="0"
@@ -244,10 +254,12 @@ function ProductFormInner({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-purchase-price" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Purchase Cost (₹)
             </label>
             <input
+              id="product-purchase-price"
+              name="purchasePrice"
               type="number"
               step="0.01"
               min="0"
@@ -259,10 +271,12 @@ function ProductFormInner({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-stock-quantity" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Stock Quantity *
             </label>
             <input
+              id="product-stock-quantity"
+              name="stockQuantity"
               type="number"
               step="1"
               min="0"
@@ -275,10 +289,12 @@ function ProductFormInner({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+            <label htmlFor="product-low-stock-threshold" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
               Low Stock Alert Threshold
             </label>
             <input
+              id="product-low-stock-threshold"
+              name="lowStockThreshold"
               type="number"
               step="1"
               min="1"

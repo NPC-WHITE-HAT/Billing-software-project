@@ -770,9 +770,11 @@ export default function ReportsView({
 
         <form onSubmit={applyFilters} className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="text-xs font-semibold text-slate-700">
+            <label htmlFor="reports-date-preset" className="text-xs font-semibold text-slate-700">
               Date range
               <select
+                id="reports-date-preset"
+                name="datePreset"
                 className={inputClass}
                 value={draft.datePreset}
                 onChange={(event) =>
@@ -788,9 +790,11 @@ export default function ReportsView({
               </select>
             </label>
 
-            <label className="text-xs font-semibold text-slate-700">
+            <label htmlFor="reports-month" className="text-xs font-semibold text-slate-700">
               Month
               <select
+                id="reports-month"
+                name="month"
                 className={inputClass}
                 value={draft.month}
                 onChange={(event) => updateDraft("month", event.target.value)}
@@ -804,9 +808,11 @@ export default function ReportsView({
               </select>
             </label>
 
-            <label className="text-xs font-semibold text-slate-700">
+            <label htmlFor="reports-year" className="text-xs font-semibold text-slate-700">
               Year
               <select
+                id="reports-year"
+                name="year"
                 className={inputClass}
                 value={draft.year}
                 onChange={(event) => updateDraft("year", event.target.value)}
@@ -824,6 +830,8 @@ export default function ReportsView({
               Invoice total range
               <div className="mt-1.5 grid grid-cols-2 gap-2">
                 <input
+                  id="reports-min-amount"
+                  name="minimumAmount"
                   aria-label="Minimum invoice amount"
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   type="number"
@@ -834,6 +842,8 @@ export default function ReportsView({
                   onChange={(event) => updateDraft("minimum", event.target.value)}
                 />
                 <input
+                  id="reports-max-amount"
+                  name="maximumAmount"
                   aria-label="Maximum invoice amount"
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   type="number"
@@ -848,18 +858,22 @@ export default function ReportsView({
 
             {draft.datePreset === "custom" && (
               <>
-                <label className="text-xs font-semibold text-slate-700">
+                <label htmlFor="reports-from-date" className="text-xs font-semibold text-slate-700">
                   From date
                   <input
+                    id="reports-from-date"
+                    name="fromDate"
                     className={inputClass}
                     type="date"
                     value={draft.fromDate}
                     onChange={(event) => updateDraft("fromDate", event.target.value)}
                   />
                 </label>
-                <label className="text-xs font-semibold text-slate-700">
+                <label htmlFor="reports-to-date" className="text-xs font-semibold text-slate-700">
                   To date
                   <input
+                    id="reports-to-date"
+                    name="toDate"
                     className={inputClass}
                     type="date"
                     value={draft.toDate}
@@ -872,6 +886,9 @@ export default function ReportsView({
             <div className="text-xs font-semibold text-slate-700">
               Customer
               <input
+                id="reports-customer-search"
+                name="customerSearch"
+                aria-label="Search customer by name or phone"
                 className={inputClass}
                 type="search"
                 placeholder="Search name or phone"
@@ -881,6 +898,8 @@ export default function ReportsView({
                 }
               />
               <select
+                id="reports-customer-select"
+                name="customerId"
                 aria-label="Select customer"
                 className={inputClass}
                 value={draft.customerId}
@@ -899,6 +918,9 @@ export default function ReportsView({
             <div className="text-xs font-semibold text-slate-700">
               Product
               <input
+                id="reports-product-search"
+                name="productSearch"
+                aria-label="Search product name or SKU"
                 className={inputClass}
                 type="search"
                 placeholder="Search product name or SKU"
@@ -906,6 +928,8 @@ export default function ReportsView({
                 onChange={(event) => updateDraft("productSearch", event.target.value)}
               />
               <select
+                id="reports-product-select"
+                name="productId"
                 aria-label="Select product"
                 className={inputClass}
                 value={draft.productId}
@@ -980,6 +1004,8 @@ export default function ReportsView({
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <select
+            id="reports-export-type"
+            name="exportType"
             aria-label="Filtered report export type"
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
             value={exportType}

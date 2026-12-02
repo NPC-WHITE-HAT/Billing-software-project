@@ -93,10 +93,12 @@ function LoginForm() {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
+            <label htmlFor="login-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
               Email Address
             </label>
             <input
+              id="login-email"
+              name="email"
               type="email"
               required
               autoComplete="email"
@@ -109,7 +111,7 @@ function LoginForm() {
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-slate-300 uppercase tracking-wider">
+              <label htmlFor="login-password" className="block text-xs font-medium text-slate-300 uppercase tracking-wider">
                 Password
               </label>
               <Link
@@ -120,6 +122,8 @@ function LoginForm() {
               </Link>
             </div>
             <input
+              id="login-password"
+              name="password"
               type="password"
               required
               autoComplete="current-password"
