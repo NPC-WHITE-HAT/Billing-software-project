@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { resolveBusinessCategory } from "@/lib/categories/registry";
+import { CategoryIcon } from "@/components/categories/category-icon";
 import Link from "next/link";
 import {
   TrendingUp,
@@ -51,7 +53,7 @@ export default async function DashboardPage() {
       .gte("created_at", todayStart),
     supabase
       .from("invoices")
-      .select("grand_total")
+      .select("grand_total, created_at")
       .eq("business_id", businessId)
       .eq("status", "completed")
       .gte("created_at", monthStart),
@@ -99,19 +101,36 @@ export default async function DashboardPage() {
     (p) => p.stock_quantity <= p.low_stock_threshold
   );
 
+  const resolvedCategory = resolveBusinessCategory({
+    categorySlug: context.business.categorySlug,
+    category: context.business.category,
+  });
+
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-IN", { weekday: "short" });
+    const total = (monthInvoices || [])
+      .filter((inv) => (inv.created_at || "").slice(0, 10) === key)
+      .reduce((sum, inv) => sum + Number(inv.grand_total || 0), 0);
+    return { key, label, total };
+  });
+  const maxDayTotal = Math.max(...last7Days.map((d) => d.total), 1);
+
   return (
     <div className="-m-4 min-h-full space-y-6 bg-slate-50 p-4 text-slate-900 sm:-m-6 sm:space-y-8 sm:p-6 lg:p-8">
       {/* Welcome Banner */}
       <section className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">
-            Business overview
-          </p>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+            <CategoryIcon name={resolvedCategory.icon} className="h-3.5 w-3.5" />
+            <span>{resolvedCategory.displayName}</span>
+          </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Welcome back, {context.user.fullName}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {context.business.name} &bull; Main Branch Retail Terminal
+            {context.business.name} &bull; Main Branch ({context.business.currency})
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -145,7 +164,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-4 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {formatCurrency(todaySales)}
+            {formatCurrency(todaySales, context.business.currency)}
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
             <Clock className="h-3.5 w-3.5 text-slate-400" />
@@ -164,7 +183,7 @@ export default async function DashboardPage() {
             </div>
           </div>
           <div className="mt-4 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {formatCurrency(monthSales)}
+            {formatCurrency(monthSales, context.business.currency)}
           </div>
           <div className="mt-2 text-xs text-slate-500">
             {monthInvoicesCount} invoices this month
@@ -207,6 +226,36 @@ export default async function DashboardPage() {
             <span>{actualLowStock.length} items low in stock</span>
           </div>
         </article>
+      </section>
+
+      {/* 7-Day Revenue Trend */}
+      <section aria-label="Last 7 days revenue" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">7-Day Revenue</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Completed invoice totals over the past 7 days</p>
+          </div>
+          <Link href="/reports" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline">
+            Full reports <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-28 pt-2">
+          {last7Days.map((day) => {
+            const pct = Math.max(Math.round((day.total / maxDayTotal) * 100), day.total > 0 ? 12 : 4);
+            return (
+              <div key={day.key} className="flex flex-col items-center justify-end gap-1.5 h-full">
+                <div className="w-full max-w-[36px] flex-1 flex items-end">
+                  <div
+                    title={`${day.label}: ${formatCurrency(day.total, context.business.currency)}`}
+                    style={{ height: `${pct}%` }}
+                    className={`w-full rounded-t-lg transition-all ${day.total > 0 ? "bg-blue-600" : "bg-slate-200"}`}
+                  />
+                </div>
+                <span className="text-[11px] font-medium text-slate-500">{day.label}</span>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       {/* Two Column Section: Recent Invoices & Low Stock Alert */}

@@ -1,6 +1,12 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
+import {
+  DEFAULT_BUSINESS_CURRENCY,
+  DEFAULT_BUSINESS_TIMEZONE,
+  resolveBusinessCategory,
+  type BusinessCategorySlug,
+} from "./categories/registry";
 
 export interface CurrentBusinessContext {
   user: {
@@ -12,6 +18,7 @@ export interface CurrentBusinessContext {
     id: string;
     name: string;
     category: string;
+    categorySlug: BusinessCategorySlug;
     phone: string | null;
     email: string | null;
     address: string | null;
@@ -70,15 +77,6 @@ async function fetchCurrentBusinessContext(): Promise<CurrentBusinessContext | n
 
   const membership = members[0];
   const businessId = membership.business_id;
-  const expectedBusinessId = "ccb5b6a7-9e23-4f10-8471-26afe6033487";
-
-  if (process.env.NODE_ENV === "development") {
-    console.info("[business-context] Resolved membership business", {
-      businessId,
-      expectedBusinessId,
-      matchesExpectedBusinessId: businessId === expectedBusinessId,
-    });
-  }
 
   // 2. Fetch business details, settings, and profile in parallel
   const [businessResult, settingsResult, profileResult] = await Promise.all([
@@ -108,6 +106,10 @@ async function fetchCurrentBusinessContext(): Promise<CurrentBusinessContext | n
   }
 
   const fullName = profile?.full_name || (user.user_metadata?.full_name as string) || user.email?.split("@")[0] || "User";
+  const resolvedCategory = resolveBusinessCategory({
+    categorySlug: (business as { category_slug?: string | null }).category_slug,
+    category: business.category,
+  });
 
   return {
     user: {
@@ -118,7 +120,8 @@ async function fetchCurrentBusinessContext(): Promise<CurrentBusinessContext | n
     business: {
       id: business.id,
       name: business.name,
-      category: business.category,
+      category: business.category || resolvedCategory.displayName,
+      categorySlug: resolvedCategory.slug,
       phone: business.phone,
       email: business.email,
       address: business.address,
@@ -126,8 +129,8 @@ async function fetchCurrentBusinessContext(): Promise<CurrentBusinessContext | n
       state: business.state,
       pincode: business.pincode,
       gstin: business.gstin,
-      currency: business.currency || "INR",
-      timezone: business.timezone || "Asia/Kolkata",
+      currency: business.currency || DEFAULT_BUSINESS_CURRENCY,
+      timezone: business.timezone || DEFAULT_BUSINESS_TIMEZONE,
     },
     membership: {
       role: membership.role as CurrentBusinessContext["membership"]["role"],

@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test:public-invoice-access": "node --test tests/public-invoice-access.test.cjs",
-    "test:bulk-import": "node --test tests/bulk-import-isolation.test.cjs"
+    "test:bulk-import": "node --test tests/bulk-import-isolation.test.cjs",
+    "test:categories-onboarding": "node --test tests/category-registry-onboarding.test.cjs",
+    "test:stage2": "node --test tests/suppliers-purchases-expenses.test.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",

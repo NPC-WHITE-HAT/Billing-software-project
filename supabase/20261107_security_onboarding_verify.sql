@@ -1,12 +1,14 @@
--- Read-only verification queries for 20261107_security_onboarding_hardening.sql.
--- Run only after applying that migration in a non-production environment first.
+-- Read-only verification queries for 20261107_security_onboarding_hardening.sql
+-- and 20261203121500_business_category_registry_onboarding.sql.
+-- Run only after applying the migrations in a non-production environment first.
 
 -- 1. Required tables must exist with RLS enabled.
 WITH required_tables(table_name) AS (
     VALUES
-        ('businesses'), ('business_members'), ('branches'), ('business_settings'),
-        ('categories'), ('products'), ('customers'), ('invoices'), ('invoice_items'),
-        ('payments'), ('inventory_movements'), ('whatsapp_message_logs')
+        ('businesses'), ('business_categories'), ('business_members'), ('branches'),
+        ('business_settings'), ('categories'), ('products'), ('customers'),
+        ('invoices'), ('invoice_items'), ('payments'), ('inventory_movements'),
+        ('whatsapp_message_logs')
 )
 SELECT
     required.table_name,
@@ -26,14 +28,15 @@ SELECT tablename, policyname, permissive, roles, cmd, qual, with_check
 FROM pg_catalog.pg_policies
 WHERE schemaname = 'public'
   AND tablename = ANY (ARRAY[
-      'businesses', 'business_members', 'branches', 'business_settings',
+      'businesses', 'business_categories', 'business_members', 'branches', 'business_settings',
       'categories', 'products', 'customers', 'invoices', 'invoice_items',
       'payments', 'inventory_movements', 'whatsapp_message_logs'
   ])
 ORDER BY tablename, policyname;
 
 -- 3. Effective table privileges. anon should have none; invoice snapshots and
--- inventory movements intentionally cannot be updated/deleted by authenticated.
+-- inventory movements intentionally cannot be updated/deleted by authenticated;
+-- business_categories is read-only SELECT for authenticated.
 -- service_role is granted only the webhook status-update columns.
 SELECT table_name, role_name,
        has_table_privilege(role_name, format('public.%I', table_name), 'SELECT') AS can_select,
@@ -43,7 +46,7 @@ SELECT table_name, role_name,
 FROM (
     SELECT table_name, role_name
     FROM unnest(ARRAY[
-        'businesses', 'business_members', 'branches', 'business_settings',
+        'businesses', 'business_categories', 'business_members', 'branches', 'business_settings',
         'categories', 'products', 'customers', 'invoices', 'invoice_items',
         'payments', 'inventory_movements', 'whatsapp_message_logs'
     ]) AS table_names(table_name)
@@ -58,10 +61,11 @@ SELECT
     has_column_privilege('service_role', 'public.whatsapp_message_logs', 'updated_at', 'UPDATE') AS service_can_update_timestamp,
     has_table_privilege('service_role', 'public.invoices', 'SELECT') AS service_can_read_invoices;
 
--- 4. Security-definer procedures: owners, fixed search paths, and execute ACLs.
+-- 4. Security-definer / helper procedures: owners, fixed search paths, single overload, and execute ACLs.
 SELECT
     procedure.proname,
     pg_catalog.pg_get_userbyid(procedure.proowner) AS owner,
+    pg_catalog.pg_get_function_identity_arguments(procedure.oid) AS identity_args,
     procedure.prosecdef AS security_definer,
     procedure.proconfig AS function_settings,
     procedure.proacl AS execute_acl
@@ -71,13 +75,22 @@ WHERE namespace.nspname = 'public'
   AND procedure.proname = ANY (ARRAY[
       'user_has_business_access', 'user_is_business_owner',
       'user_can_manage_business_members', 'create_business_onboarding_atomic',
-      'create_invoice_atomic', 'handle_new_user'
+      'create_invoice_atomic', 'handle_new_user',
+      'qelanto_map_business_category_slug', 'qelanto_sync_business_category_fields'
   ])
 ORDER BY procedure.proname;
 
 SELECT
-    has_function_privilege('anon', 'public.create_business_onboarding_atomic(text,text,text,text,text,text,text,text,text,text,numeric)', 'EXECUTE') AS anon_can_onboard,
-    has_function_privilege('authenticated', 'public.create_business_onboarding_atomic(text,text,text,text,text,text,text,text,text,text,numeric)', 'EXECUTE') AS authenticated_can_onboard,
+    count(*) AS onboarding_overload_count,
+    min(pg_catalog.pg_get_function_identity_arguments(procedure.oid)) AS identity_args
+FROM pg_catalog.pg_proc AS procedure
+JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = procedure.pronamespace
+WHERE namespace.nspname = 'public'
+  AND procedure.proname = 'create_business_onboarding_atomic';
+
+SELECT
+    has_function_privilege('anon', 'public.create_business_onboarding_atomic(text,text,text,text,text,text,text,text,text,text,numeric,text,text,text)', 'EXECUTE') AS anon_can_onboard,
+    has_function_privilege('authenticated', 'public.create_business_onboarding_atomic(text,text,text,text,text,text,text,text,text,text,numeric,text,text,text)', 'EXECUTE') AS authenticated_can_onboard,
     has_function_privilege('anon', 'public.user_has_business_access(uuid)', 'EXECUTE') AS anon_can_check_membership,
     has_function_privilege('authenticated', 'public.user_has_business_access(uuid)', 'EXECUTE') AS authenticated_can_check_membership;
 
@@ -186,21 +199,40 @@ WHERE NOT EXISTS (
 ORDER BY check_name;
 
 SELECT
+    count(*) AS seeded_category_count,
+    count(*) FILTER (WHERE is_active) AS active_category_count
+FROM public.business_categories;
+
+SELECT slug, display_name, default_unit, sort_order, is_active
+FROM public.business_categories
+ORDER BY sort_order;
+
+SELECT
+    count(*) FILTER (WHERE category_slug IS NULL) AS null_category_slugs,
+    count(*) FILTER (WHERE NOT EXISTS (
+        SELECT 1 FROM public.business_categories bc WHERE bc.slug = businesses.category_slug
+    )) AS invalid_category_slugs
+FROM public.businesses;
+
+SELECT
     business.id AS business_id,
+    business.category,
+    business.category_slug,
     count(DISTINCT branch.id) AS branch_count,
     count(DISTINCT settings.business_id) AS settings_count,
     count(DISTINCT category.id) AS starter_category_count
 FROM public.businesses AS business
+JOIN public.business_categories AS bc
+    ON bc.slug = business.category_slug
 LEFT JOIN public.branches AS branch
     ON branch.business_id = business.id AND branch.name = 'Main Branch'
 LEFT JOIN public.business_settings AS settings ON settings.business_id = business.id
+LEFT JOIN LATERAL pg_catalog.jsonb_to_recordset(bc.starter_categories) AS starter(name TEXT, description TEXT)
+    ON TRUE
 LEFT JOIN public.categories AS category
     ON category.business_id = business.id
-   AND category.name IN (
-       'Men''s Wear', 'Women''s Wear', 'Kids Wear',
-       'Accessories', 'General / Miscellaneous'
-   )
-GROUP BY business.id
+   AND category.name = starter.name
+GROUP BY business.id, business.category, business.category_slug
 ORDER BY business.id;
 
 -- 8. The access token column must no longer exist.

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-geist-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --background: #ffffff;
   --foreground: #172033;
   --surface: #ffffff;
@@ -8,6 +10,16 @@
   --border: #e2e8f0;
   --brand: #2563eb;
   --brand-strong: #1d4ed8;
+}
+
+:root.dark {
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  --surface: #111827;
+  --surface-muted: #1e293b;
+  --border: #1f2937;
+  --brand: #3b82f6;
+  --brand-strong: #2563eb;
 }
 
 @theme inline {
@@ -31,6 +43,43 @@ body {
 .authenticated-ui {
   background-color: #f7f8fa;
   color: #172033;
+}
+
+:root.dark .authenticated-ui {
+  background-color: #0b1120;
+  color: #f1f5f9;
+}
+
+:root.dark .authenticated-ui header,
+:root.dark .authenticated-ui aside {
+  background-color: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #f1f5f9 !important;
+}
+
+:root.dark .authenticated-ui [class~="bg-white"] {
+  background-color: #111827 !important;
+  color: #f1f5f9;
+}
+
+:root.dark .authenticated-ui [class~="bg-slate-50"],
+:root.dark .authenticated-ui [class~="bg-slate-100"] {
+  background-color: #1e293b !important;
+}
+
+:root.dark .authenticated-ui [class~="border-slate-200"],
+:root.dark .authenticated-ui [class~="border-slate-100"] {
+  border-color: #1f2937 !important;
+}
+
+:root.dark .authenticated-ui [class~="text-slate-900"],
+:root.dark .authenticated-ui [class~="text-slate-800"] {
+  color: #f8fafc !important;
+}
+
+:root.dark .authenticated-ui [class~="text-slate-600"],
+:root.dark .authenticated-ui [class~="text-slate-500"] {
+  color: #94a3b8 !important;
 }
 
 .public-auth {

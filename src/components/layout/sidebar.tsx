@@ -12,15 +12,23 @@ import {
   BarChart3,
   Settings,
   LogOut,
-  Sparkles,
+  Truck,
+  ShoppingBag,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import {
+  resolveBusinessCategory,
+  type BusinessCategorySlug,
+} from "@/lib/categories/registry";
+import { CategoryIcon } from "@/components/categories/category-icon";
 
 interface SidebarProps {
   business: {
     name: string;
     category: string;
+    categorySlug?: BusinessCategorySlug;
   };
   user: {
     fullName: string;
@@ -33,6 +41,9 @@ const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/billing", label: "Billing POS", icon: ReceiptText, badge: "F2" },
   { href: "/products", label: "Products", icon: Package },
+  { href: "/purchases", label: "Purchases", icon: ShoppingBag },
+  { href: "/suppliers", label: "Suppliers", icon: Truck },
+  { href: "/expenses", label: "Expenses", icon: Wallet },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/reports", label: "Reports & Sales", icon: BarChart3 },
@@ -78,10 +89,21 @@ export default function Sidebar({ business, user, role }: SidebarProps) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 lg:flex">
-              <Sparkles className="h-3 w-3 text-amber-400" />
-              <span className="truncate">{business.category}</span>
-            </div>
+            {(() => {
+              const resolved = resolveBusinessCategory({
+                categorySlug: business.categorySlug,
+                category: business.category,
+              });
+              return (
+                <div className="hidden items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 lg:flex">
+                  <CategoryIcon
+                    name={resolved.icon}
+                    className="h-3.5 w-3.5 shrink-0 text-blue-600"
+                  />
+                  <span className="truncate">{resolved.displayName}</span>
+                </div>
+              );
+            })()}
             <button
               onClick={handleLogout}
               title="Sign out"

@@ -38,6 +38,7 @@ export default async function AppLayout({
         business={{
           name: context.business.name,
           category: context.business.category,
+          categorySlug: context.business.categorySlug,
         }}
         user={{
           fullName: context.user.fullName,
@@ -51,6 +52,7 @@ export default async function AppLayout({
         <Topbar
           businessName={context.business.name}
           currency={context.business.currency}
+          timezone={context.business.timezone}
         />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
       </div>
