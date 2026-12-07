@@ -3,13 +3,14 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
-import { ArrowRight, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { ArrowRight, AlertCircle, CheckCircle2 } from "lucide-react";
+import { AuthShell, PasswordInput } from "@/components/auth/auth-shell";
+import { Button } from "@/components/ui/button";
+import { FormField, Input } from "@/components/ui/input";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const supabase = createClient();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -18,7 +19,8 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [emailConfirmationPending, setEmailConfirmationPending] = useState(false);
+  const [emailConfirmationPending, setEmailConfirmationPending] =
+    useState(false);
 
   async function handleRegister(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,6 +46,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
+      const supabase = createClient();
       const redirectUrl = `${window.location.origin}/auth/callback?next=/onboarding`;
 
       const { data, error } = await supabase.auth.signUp({
@@ -62,7 +65,9 @@ export default function RegisterPage() {
       }
 
       if (data.session) {
-        setSuccessMessage("Account created successfully! Preparing store setup...");
+        setSuccessMessage(
+          "Account created successfully! Preparing store setup..."
+        );
         router.push("/onboarding");
         router.refresh();
       } else {
@@ -73,7 +78,9 @@ export default function RegisterPage() {
       }
     } catch (err: unknown) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Something went wrong. Please try again."
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again."
       );
     } finally {
       setLoading(false);
@@ -81,87 +88,75 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="public-auth flex min-h-screen items-center justify-center p-4 selection:bg-blue-500 selection:text-white sm:p-6">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl overflow-hidden border border-slate-700 bg-white mb-4 shadow-lg shadow-blue-500/10">
-            <Image
-              src="/logo.jpg"
-              alt="Qelanto Logo"
-              width={64}
-              height={64}
-              className="w-full h-full object-cover"
-              priority
-            />
+    <AuthShell
+      title={
+        emailConfirmationPending
+          ? "Check your email"
+          : "Create your owner account"
+      }
+      subtitle={
+        emailConfirmationPending
+          ? "One more step to verify your account"
+          : "Set up your account to start managing your business"
+      }
+    >
+      {emailConfirmationPending ? (
+        <div className="space-y-5 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--success-subtle)] text-[#16A34A]">
+            <CheckCircle2 className="h-6 w-6" />
           </div>
-          <p className="text-sm font-semibold text-blue-500">Qelanto Business OS</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-            {emailConfirmationPending ? "Registration successful" : "Create your owner account"}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            {emailConfirmationPending
-              ? "One more step to secure your account"
-              : "Set up your account to start managing your store"}
+          <p className="text-sm leading-relaxed text-[var(--slate-secondary)]">
+            We sent a confirmation link to{" "}
+            <span className="font-semibold text-[var(--foreground)]">
+              {email}
+            </span>
+            . Confirm your email address to finish creating your owner account.
           </p>
+          <Link
+            href="/login"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white transition-colors hover:bg-[#1D4ED8]"
+          >
+            Return to login
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
-
-        {emailConfirmationPending ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center shadow-xl sm:p-8">
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-              <CheckCircle2 className="h-7 w-7 text-emerald-600" />
-            </div>
-            <p className="text-sm leading-6 text-slate-400">
-              We sent a confirmation link to{" "}
-              <span className="font-semibold text-white">{email}</span>. Confirm
-              your email address to finish creating your owner account.
-            </p>
-            <Link
-              href="/login"
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-500"
-            >
-              Return to login
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        ) : (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 shadow-xl sm:p-8">
+      ) : (
+        <>
           {errorMessage && (
-            <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#DC2626]/25 bg-[var(--danger-subtle)] p-3 text-xs text-[#DC2626]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-6 flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-400">
-              <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+            <div
+              role="status"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#16A34A]/25 bg-[var(--success-subtle)] p-3 text-xs text-[#16A34A]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{successMessage}</span>
             </div>
           )}
 
           <form onSubmit={handleRegister} className="space-y-4">
-            <div>
-              <label htmlFor="register-full-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
-                Full Name
-              </label>
-              <input
+            <FormField label="Full Name" htmlFor="register-full-name" required>
+              <Input
                 id="register-full-name"
                 name="fullName"
-                type="text"
                 required
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Rajesh Kumar"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="register-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
-                Email Address
-              </label>
-              <input
+            <FormField label="Email Address" htmlFor="register-email" required>
+              <Input
                 id="register-email"
                 name="email"
                 type="email"
@@ -169,80 +164,69 @@ export default function RegisterPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="rajesh@yourretailshop.com"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                placeholder="rajesh@yourbusiness.com"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="register-password" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
-                Password (min 8 characters)
-              </label>
-              <input
+            <FormField
+              label="Password (min 8 characters)"
+              htmlFor="register-password"
+              required
+            >
+              <PasswordInput
                 id="register-password"
                 name="password"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="register-confirm-password" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1.5">
-                Confirm Password
-              </label>
-              <input
+            <FormField
+              label="Confirm Password"
+              htmlFor="register-confirm-password"
+              required
+            >
+              <PasswordInput
                 id="register-confirm-password"
                 name="confirmPassword"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white placeholder-slate-500 transition focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
-            </div>
+            </FormField>
 
-            <button
+            <Button
               type="submit"
-              disabled={loading}
-              className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              variant="primary"
+              size="lg"
+              loading={loading}
+              className="w-full"
+              rightIcon={<ArrowRight className="h-4 w-4" />}
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Creating Account...
-                </>
-              ) : (
-                <>
-                  Create Owner Account
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+              Create Owner Account
+            </Button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-slate-800 text-center">
-            <p className="text-xs text-slate-400">
+          <div className="mt-6 border-t border-[var(--border)] pt-5 text-center">
+            <p className="text-xs text-[var(--slate-secondary)]">
               Already have an account?{" "}
               <Link
                 href="/login"
-                className="font-semibold text-blue-400 hover:text-blue-300 transition"
+                className="font-semibold text-[#2563EB] hover:underline"
               >
                 Sign in
               </Link>
             </p>
           </div>
-        </div>
-        )}
-      </div>
-    </main>
+        </>
+      )}
+    </AuthShell>
   );
 }

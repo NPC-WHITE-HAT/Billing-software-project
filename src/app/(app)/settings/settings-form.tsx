@@ -6,11 +6,21 @@ import {
   Building2,
   FileText,
   MessageSquare,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Percent,
 } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { FormField, Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/toast";
 
 interface Props {
   initialData: {
@@ -35,6 +45,7 @@ interface Props {
 }
 
 export default function SettingsForm({ initialData }: Props) {
+  const { toast } = useToast();
   const [businessName, setBusinessName] = useState(initialData.businessName);
   const [phone, setPhone] = useState(initialData.phone);
   const [email, setEmail] = useState(initialData.email);
@@ -80,6 +91,11 @@ export default function SettingsForm({ initialData }: Props) {
         setError(res.error);
       } else {
         setSuccess(true);
+        toast({
+          title: "Settings saved",
+          description: "Your business preferences have been updated.",
+          variant: "success",
+        });
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save settings.");
@@ -89,50 +105,59 @@ export default function SettingsForm({ initialData }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl">
+    <form onSubmit={handleSubmit} className="max-w-4xl space-y-6">
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-xs text-red-400">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-[#DC2626]/25 bg-[var(--danger-subtle)] p-3.5 text-xs text-[#DC2626]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-xs text-emerald-400">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>Shop settings updated successfully.</span>
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-[#16A34A]/25 bg-[var(--success-subtle)] p-3.5 text-xs text-[#16A34A]"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Business settings updated successfully.</span>
         </div>
       )}
 
-      {/* Section 1: Store Profile */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-blue-400 uppercase tracking-wider">
-          <Building2 className="w-4 h-4" />
-          <span>Store Profile & Tax Info</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="settings-business-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Store Name *
-            </label>
-            <input
+      {/* Store Profile & Tax Info */}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[#2563EB]" />
+            <div>
+              <CardTitle>Business Profile & Tax Info</CardTitle>
+              <CardDescription>
+                {initialData.category} &bull; {initialData.currency} &bull;{" "}
+                {initialData.timezone}
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField
+            label="Business Name"
+            htmlFor="settings-business-name"
+            required
+          >
+            <Input
               id="settings-business-name"
               name="businessName"
-              type="text"
               autoComplete="organization"
               required
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="settings-phone" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Store Phone *
-            </label>
-            <input
+          <FormField label="Business Phone" htmlFor="settings-phone" required>
+            <Input
               id="settings-phone"
               name="phone"
               type="tel"
@@ -140,233 +165,214 @@ export default function SettingsForm({ initialData }: Props) {
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+              className="font-mono"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="settings-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Shop Email
-            </label>
-            <input
+          <FormField label="Business Email" htmlFor="settings-email">
+            <Input
               id="settings-email"
               name="email"
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="settings-gstin" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              GSTIN
-            </label>
-            <input
+          <FormField label="GSTIN" htmlFor="settings-gstin">
+            <Input
               id="settings-gstin"
               name="gstin"
-              type="text"
               autoComplete="off"
               value={gstin}
               onChange={(e) => setGstin(e.target.value.toUpperCase())}
               placeholder="33AAAAA0000A1Z5"
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+              className="font-mono uppercase"
             />
-          </div>
+          </FormField>
 
-          <div className="sm:col-span-2">
-            <label htmlFor="settings-address" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Street Address
-            </label>
-            <input
+          <FormField
+            label="Street Address"
+            htmlFor="settings-address"
+            className="sm:col-span-2"
+          >
+            <Input
               id="settings-address"
               name="address"
-              type="text"
               autoComplete="street-address"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="settings-city" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              City
-            </label>
-            <input
+          <FormField label="City" htmlFor="settings-city">
+            <Input
               id="settings-city"
               name="city"
-              type="text"
               autoComplete="address-level2"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="settings-state" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
+          <div className="space-y-1">
+            <label
+              htmlFor="settings-state"
+              className="mb-1.5 block text-xs font-medium text-[var(--foreground)]"
+            >
               State &amp; PIN
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <Input
                 id="settings-state"
                 name="state"
-                type="text"
                 autoComplete="address-level1"
                 aria-label="State"
                 value={state}
                 onChange={(e) => setState(e.target.value)}
                 placeholder="State"
-                className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
               />
-              <input
+              <Input
                 id="settings-pincode"
                 name="pincode"
-                type="text"
                 autoComplete="postal-code"
                 aria-label="PIN code"
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
                 placeholder="PIN"
-                className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                className="font-mono"
               />
             </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* Section 2: Invoicing & Inventory Policy */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-blue-400 uppercase tracking-wider">
-          <FileText className="w-4 h-4" />
-          <span>Invoicing &amp; Inventory Rules</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="settings-invoice-prefix" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Invoice Prefix
-            </label>
-            <input
-              id="settings-invoice-prefix"
-              name="invoicePrefix"
-              type="text"
+      {/* Invoicing & Inventory Rules */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-[#2563EB]" />
+            <CardTitle>Invoicing &amp; Inventory Rules</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormField
+              label="Invoice Prefix"
+              htmlFor="settings-invoice-prefix"
+              hint={`Next invoice: ${invoicePrefix}-${String(
+                initialData.invoiceSequence
+              ).padStart(6, "0")}`}
               required
-              maxLength={8}
-              value={invoicePrefix}
-              onChange={(e) => setInvoicePrefix(e.target.value.toUpperCase())}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
-            />
-            <p className="mt-1 text-[11px] text-slate-500">
-              Next invoice: {invoicePrefix}-
-              {String(initialData.invoiceSequence).padStart(6, "0")}
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="settings-tax-rate" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Tax Rate (%)
-            </label>
-            <div className="relative">
-              <Percent className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
-              <input
-                id="settings-tax-rate"
-                name="taxRate"
-                type="number"
-                step="0.01"
-                min="0"
-                max="100"
-                value={taxRate}
-                onChange={(e) => setTaxRate(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 pl-9 pr-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500"
+            >
+              <Input
+                id="settings-invoice-prefix"
+                name="invoicePrefix"
+                required
+                maxLength={8}
+                value={invoicePrefix}
+                onChange={(e) =>
+                  setInvoicePrefix(e.target.value.toUpperCase())
+                }
+                className="font-mono uppercase"
               />
-            </div>
-          </div>
+            </FormField>
 
-          <div>
-            <label htmlFor="settings-tax-label" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-              Tax Label
-            </label>
-            <input
-              id="settings-tax-label"
-              name="taxLabel"
-              type="text"
-              value={taxLabel}
-              onChange={(e) => setTaxLabel(e.target.value)}
-              placeholder="GST"
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
-            />
-          </div>
-        </div>
+            <FormField label="Tax Rate (%)" htmlFor="settings-tax-rate">
+              <div className="relative">
+                <Percent
+                  className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--slate-secondary)]"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="settings-tax-rate"
+                  name="taxRate"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  className="pl-9 font-mono tabular-nums"
+                />
+              </div>
+            </FormField>
 
-        {/* Negative Stock Toggle */}
-        <div className="p-4 rounded-xl border border-slate-800 bg-slate-800/30 flex items-center justify-between">
-          <label htmlFor="settings-allow-negative-stock" className="cursor-pointer pr-4">
-            <span className="text-xs font-semibold text-slate-200 block">
-              Allow Negative Stock Invoicing
-            </span>
-            <span className="text-xs text-slate-400">
-              When disabled, cashiers cannot bill items whose stock count is zero.
-            </span>
-          </label>
-          <input
-            id="settings-allow-negative-stock"
-            name="allowNegativeStock"
-            type="checkbox"
-            checked={allowNegativeStock}
-            onChange={(e) => setAllowNegativeStock(e.target.checked)}
-            className="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 bg-slate-700 border-slate-600"
-          />
-        </div>
-      </div>
-
-      {/* Section 3: WhatsApp Cloud Integration Status */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400 uppercase tracking-wider">
-          <MessageSquare className="w-4 h-4" />
-          <span>Meta WhatsApp Cloud API Status</span>
-        </div>
-
-        <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  initialData.whatsappConfigured ? "bg-emerald-400" : "bg-amber-400"
-                }`}
+            <FormField label="Tax Label" htmlFor="settings-tax-label">
+              <Input
+                id="settings-tax-label"
+                name="taxLabel"
+                value={taxLabel}
+                onChange={(e) => setTaxLabel(e.target.value)}
+                placeholder="GST"
               />
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
-                {initialData.whatsappConfigured
-                  ? "Meta Cloud API Connected"
-                  : "Environment Config Pending"}
+            </FormField>
+          </div>
+
+          <label
+            htmlFor="settings-allow-negative-stock"
+            className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/60 p-4"
+          >
+            <div>
+              <span className="block text-xs font-semibold text-[var(--foreground)]">
+                Allow Negative Stock Invoicing
+              </span>
+              <span className="text-xs text-[var(--slate-secondary)]">
+                When disabled, cashiers cannot bill items whose stock count is
+                zero.
               </span>
             </div>
-            <p className="text-xs text-slate-400">
-              {initialData.whatsappConfigured
-                ? "Utility template invoice delivery is operational."
-                : "Set WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN in your environment to enable live dispatch."}
-            </p>
-          </div>
-          <span className="text-xs font-mono px-3 py-1 rounded-md bg-slate-800 text-slate-300">
-            v21.0 Cloud Graph
-          </span>
-        </div>
-      </div>
+            <input
+              id="settings-allow-negative-stock"
+              name="allowNegativeStock"
+              type="checkbox"
+              checked={allowNegativeStock}
+              onChange={(e) => setAllowNegativeStock(e.target.checked)}
+              className="h-5 w-5 rounded accent-[#2563EB] cursor-pointer"
+            />
+          </label>
+        </CardContent>
+      </Card>
 
-      {/* Save Button */}
+      {/* WhatsApp Cloud Integration */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-[#16A34A]" />
+            <CardTitle>Meta WhatsApp Cloud API Status</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={initialData.whatsappConfigured ? "success" : "warning"}
+                >
+                  {initialData.whatsappConfigured
+                    ? "Connected"
+                    : "Configuration Pending"}
+                </Badge>
+              </div>
+              <p className="text-xs text-[var(--slate-secondary)]">
+                {initialData.whatsappConfigured
+                  ? "Utility template invoice delivery is operational."
+                  : "Set WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN in your environment to enable live dispatch."}
+              </p>
+            </div>
+            <Badge variant="neutral" className="font-mono self-start sm:self-center">
+              v21.0 Cloud Graph
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition disabled:opacity-50"
-        >
-          {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>Save Store Settings</span>
-        </button>
+        <Button type="submit" variant="primary" size="lg" loading={loading}>
+          Save Settings
+        </Button>
       </div>
     </form>
   );
 }
-

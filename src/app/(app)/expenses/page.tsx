@@ -37,6 +37,7 @@ export default async function ExpensesPage() {
     <ExpensesView
       initialExpenses={rows}
       currency={context.business.currency}
+      timezone={context.business.timezone}
       migrationPending={migrationPending}
     />
   );

@@ -4,12 +4,17 @@ import { useEffect, useState } from "react";
 import { getCustomerInvoices } from "./actions";
 import { CustomerItem } from "./customer-dialog";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { X, Loader2, Receipt, Clock, PackageCheck } from "lucide-react";
+import { Loader2, Receipt, Clock, PackageCheck } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/states";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   customer: CustomerItem | null;
+  currency?: string;
+  timezone?: string;
 }
 
 interface InvoiceItemSnapshot {
@@ -35,9 +40,13 @@ interface CustomerInvoice {
 
 function CustomerHistoryInner({
   customer,
+  currency = "INR",
+  timezone,
   onClose,
 }: {
   customer: CustomerItem;
+  currency?: string;
+  timezone?: string;
   onClose: () => void;
 }) {
   const [loading, setLoading] = useState(true);
@@ -72,100 +81,88 @@ function CustomerHistoryInner({
   );
 
   return (
-    <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden">
-      {/* Header */}
-      <div className="p-5 border-b border-slate-800 flex items-center justify-between">
-        <div>
-          <div className="text-xs uppercase tracking-wider font-semibold text-blue-400">
-            Customer Purchase History
-          </div>
-          <h2 className="text-lg font-bold text-white mt-0.5">
-            {customer.name} &bull;{" "}
-            <span className="font-mono text-slate-300">{customer.phone}</span>
-          </h2>
-        </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+    <>
+      <DialogHeader
+        title={`${customer.name} · ${customer.phone}`}
+        description="Customer purchase history"
+        onClose={onClose}
+      />
 
-      {/* Summary Bar */}
-      <div className="grid grid-cols-2 bg-slate-950/40 p-4 border-b border-slate-800 text-center">
+      <div className="grid grid-cols-2 border-b border-[var(--border)] bg-[var(--surface-muted)]/60 p-4 text-center">
         <div>
-          <div className="text-xs text-slate-400">Total Orders</div>
-          <div className="text-lg font-bold font-mono text-white">
+          <div className="text-xs text-[var(--slate-secondary)]">Total Orders</div>
+          <div className="font-mono text-lg font-semibold text-[var(--foreground)] tabular-nums">
             {invoices.length}
           </div>
         </div>
         <div>
-          <div className="text-xs text-slate-400">Lifetime Spent</div>
-          <div className="text-lg font-bold font-mono text-emerald-400">
-            {formatCurrency(totalSpent)}
+          <div className="text-xs text-[var(--slate-secondary)]">
+            Lifetime Spent
+          </div>
+          <div className="font-mono text-lg font-semibold text-[#16A34A] tabular-nums">
+            {formatCurrency(totalSpent, currency)}
           </div>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-5">
+      <DialogContent>
         {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--slate-secondary)]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#2563EB]" />
             <span className="text-xs">Loading billing records...</span>
           </div>
         ) : invoices.length === 0 ? (
-          <div className="py-12 text-center text-slate-500">
-            <Receipt className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm font-medium">
-              No previous invoices found for this customer.
-            </p>
-          </div>
+          <EmptyState
+            icon={<Receipt className="h-5 w-5" />}
+            title="No previous invoices"
+            description="No invoices have been billed to this customer yet."
+          />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {invoices.map((inv) => (
               <div
                 key={inv.id}
-                className="rounded-xl border border-slate-800 bg-slate-800/40 p-4 hover:border-slate-700 transition"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="font-mono font-bold text-sm text-blue-400">
+                    <div className="font-mono text-sm font-semibold text-[#2563EB]">
                       {inv.invoice_number}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{formatDate(inv.created_at)}</span>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--slate-secondary)]">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>{formatDate(inv.created_at, timezone)}</span>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono font-bold text-base text-white">
-                      {formatCurrency(inv.grand_total)}
+                    <div className="font-mono text-base font-semibold text-[var(--foreground)] tabular-nums">
+                      {formatCurrency(inv.grand_total, currency)}
                     </div>
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <Badge variant="success" className="mt-0.5 capitalize">
                       {inv.payment_status}
-                    </span>
+                    </Badge>
                   </div>
                 </div>
 
-                {/* Line item snapshots */}
                 {inv.items && inv.items.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-slate-800/80 space-y-1.5">
-                    <div className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1">
-                      <PackageCheck className="w-3.5 h-3.5" /> Items Purchased:
+                  <div className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-3">
+                    <div className="flex items-center gap-1 text-[11px] font-semibold uppercase text-[var(--slate-secondary)]">
+                      <PackageCheck className="h-3.5 w-3.5" /> Items Purchased
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
                       {inv.items.map((item) => (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between p-2 rounded-lg bg-slate-900/60"
+                          className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-2.5 py-1.5"
                         >
-                          <span className="truncate max-w-[150px] text-slate-300">
-                            {item.product_name_snapshot}
+                          <span className="truncate pr-2 text-[var(--foreground)]">
+                            {item.product_name_snapshot}{" "}
+                            <span className="text-[var(--slate-secondary)]">
+                              x{item.quantity}
+                            </span>
                           </span>
-                          <span className="font-mono text-slate-400 shrink-0">
-                            {item.quantity} × {formatCurrency(item.unit_price)}
+                          <span className="font-mono font-medium text-[var(--foreground)] tabular-nums">
+                            {formatCurrency(item.total_price, currency)}
                           </span>
                         </div>
                       ))}
@@ -176,18 +173,8 @@ function CustomerHistoryInner({
             ))}
           </div>
         )}
-      </div>
-
-      {/* Footer */}
-      <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-right">
-        <button
-          onClick={onClose}
-          className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition"
-        >
-          Close
-        </button>
-      </div>
-    </div>
+      </DialogContent>
+    </>
   );
 }
 
@@ -195,16 +182,24 @@ export default function CustomerHistoryModal({
   isOpen,
   onClose,
   customer,
+  currency,
+  timezone,
 }: Props) {
-  if (!isOpen || !customer) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-      <CustomerHistoryInner
-        key={customer.id}
-        customer={customer}
-        onClose={onClose}
-      />
-    </div>
+    <Dialog
+      open={isOpen && Boolean(customer)}
+      onClose={onClose}
+      maxWidthClass="max-w-2xl"
+    >
+      {customer && (
+        <CustomerHistoryInner
+          key={customer.id}
+          customer={customer}
+          currency={currency}
+          timezone={timezone}
+          onClose={onClose}
+        />
+      )}
+    </Dialog>
   );
 }

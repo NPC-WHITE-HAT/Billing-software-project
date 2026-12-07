@@ -2,9 +2,34 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Wallet, Edit2, Trash2, Loader2, X } from "lucide-react";
+import { Plus, Wallet, Edit2, Trash2, AlertCircle } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { createExpense, updateExpense, deleteExpense } from "./actions";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
+import { FormField, Input } from "@/components/ui/input";
+import { EmptyState, PageHeader } from "@/components/ui/states";
+import {
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+} from "@/components/ui/dialog";
+import {
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 
 export interface ExpenseRow {
   id: string;
@@ -29,34 +54,55 @@ const DEFAULT_EXPENSE_CATEGORIES = [
 interface Props {
   initialExpenses: ExpenseRow[];
   currency: string;
+  timezone?: string;
   migrationPending?: boolean;
 }
 
-export default function ExpensesView({ initialExpenses, currency, migrationPending }: Props) {
+const PAGE_SIZE = 20;
+
+export default function ExpensesView({
+  initialExpenses,
+  currency,
+  timezone,
+  migrationPending,
+}: Props) {
   const router = useRouter();
+  const { toast } = useToast();
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [page, setPage] = useState(1);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ExpenseRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ExpenseRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   const [category, setCategory] = useState(DEFAULT_EXPENSE_CATEGORIES[0]);
   const [amount, setAmount] = useState("");
-  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [paymentMethod, setPaymentMethod] = useState<ExpenseRow["payment_method"]>("cash");
+  const [expenseDate, setExpenseDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [paymentMethod, setPaymentMethod] =
+    useState<ExpenseRow["payment_method"]>("cash");
   const [description, setDescription] = useState("");
   const [reference, setReference] = useState("");
 
   const categories = useMemo(() => {
-    const set = new Set([...DEFAULT_EXPENSE_CATEGORIES, ...initialExpenses.map((e) => e.category)]);
+    const set = new Set([
+      ...DEFAULT_EXPENSE_CATEGORIES,
+      ...initialExpenses.map((e) => e.category),
+    ]);
     return Array.from(set);
   }, [initialExpenses]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return initialExpenses.filter((e) => {
-      if (categoryFilter !== "all" && e.category !== categoryFilter) return false;
+      if (categoryFilter !== "all" && e.category !== categoryFilter)
+        return false;
       if (!q) return true;
       return (
         e.category.toLowerCase().includes(q) ||
@@ -65,6 +111,11 @@ export default function ExpensesView({ initialExpenses, currency, migrationPendi
       );
     });
   }, [initialExpenses, search, categoryFilter]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const totalAmount = useMemo(
     () => filtered.reduce((sum, e) => sum + e.amount, 0),
@@ -119,191 +170,317 @@ export default function ExpensesView({ initialExpenses, currency, migrationPendi
       return;
     }
 
+    toast({
+      title: editing ? "Expense updated" : "Expense recorded",
+      description: `${category} · ${formatCurrency(Number(amount), currency)}`,
+      variant: "success",
+    });
     setDialogOpen(false);
     router.refresh();
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this expense record?")) return;
-    const res = await deleteExpense(id);
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const res = await deleteExpense(deleteTarget.id);
+    setDeleting(false);
     if (res.error) {
-      alert(res.error);
-      return;
+      toast({
+        title: "Delete failed",
+        description: res.error,
+        variant: "error",
+      });
+    } else {
+      toast({
+        title: "Expense deleted",
+        variant: "info",
+      });
+      router.refresh();
     }
-    router.refresh();
+    setDeleteTarget(null);
   }
 
   return (
     <div className="space-y-6">
       {migrationPending && (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Expenses database migration (<code className="font-mono">20261203162000_suppliers_purchases_expenses.sql</code>) is pending application.
+        <div
+          role="alert"
+          className="rounded-xl border border-[#D97706]/30 bg-[var(--warning-subtle)] p-4 text-sm text-[#D97706]"
+        >
+          Expenses database migration (
+          <code className="font-mono">
+            20261203162000_suppliers_purchases_expenses.sql
+          </code>
+          ) is pending application.
         </div>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Expenses</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Track operating costs, rent, salaries, and miscellaneous outflows
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openNew}
-          disabled={migrationPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          Add Expense
-        </button>
-      </div>
+      <PageHeader
+        title="Expenses"
+        description="Track operating costs, rent, salaries, and miscellaneous outflows"
+        actions={
+          <Button
+            variant="primary"
+            onClick={openNew}
+            disabled={migrationPending}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            Add Expense
+          </Button>
+        }
+      />
 
       {/* Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Filtered Total</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{formatCurrency(totalAmount, currency)}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Entries</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{filtered.length}</p>
-        </div>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+              Filtered Total
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
+              {formatCurrency(totalAmount, currency)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+              Entries
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
+              {filtered.length}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by category, description, or reference..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500"
-          />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          placeholder="Search by category, description, or reference..."
+          className="w-full sm:max-w-sm"
+        />
+        <div className="w-full sm:w-52">
+          <Select
+            aria-label="Filter expense category"
+            value={categoryFilter}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="all">All Categories</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </Select>
         </div>
-        <select
-          aria-label="Filter expense category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-blue-500"
-        >
-          <option value="all">All Categories</option>
-          {categories.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-            <Wallet className="h-10 w-10 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-700">No expenses recorded</p>
-            <p className="mt-1 text-xs text-slate-500">Add your first operating expense to track net margins.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Description</th>
-                  <th className="px-4 py-3">Method</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((e) => (
-                  <tr key={e.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3 text-slate-500">{formatDate(e.expense_date)}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900">{e.category}</td>
-                    <td className="px-4 py-3 text-slate-600">{e.description || "—"}</td>
-                    <td className="px-4 py-3 uppercase text-xs font-mono text-slate-500">{e.payment_method}</td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatCurrency(e.amount, currency)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button type="button" onClick={() => openEdit(e)} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Edit">
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" onClick={() => handleDelete(e.id)} className="rounded-lg border border-slate-200 p-1.5 text-red-600 hover:bg-red-50" aria-label="Delete">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Modal */}
-      {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h2 className="text-lg font-semibold text-slate-900">
-                {editing ? "Edit Expense" : "Add Expense"}
-              </h2>
-              <button type="button" onClick={() => setDialogOpen(false)} aria-label="Close">
-                <X className="h-5 w-5 text-slate-400" />
-              </button>
-            </div>
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              {error && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</div>}
-              <div>
-                <label className="text-xs font-medium text-slate-700">Category *</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                  {categories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Amount *</label>
-                  <input type="number" required min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Date</label>
-                  <input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-700">Payment Method</label>
-                <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as ExpenseRow["payment_method"])} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="card">Card</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-700">Description</label>
-                <input value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-700">Reference / Bill #</label>
-                <input value={reference} onChange={(e) => setReference(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setDialogOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium">Cancel</button>
-                <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {editing ? "Save Changes" : "Save Expense"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Wallet className="h-5 w-5" />}
+          title="No expenses recorded"
+          description="Add your first operating expense to track net margins."
+          action={
+            !search && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={openNew}
+                disabled={migrationPending}
+                leftIcon={<Plus className="h-4 w-4" />}
+              >
+                Add Expense
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <TableContainer>
+          <Table className="min-w-[680px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Date</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Method</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginated.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell className="text-xs text-[var(--slate-secondary)]">
+                    {formatDate(e.expense_date, timezone)}
+                  </TableCell>
+                  <TableCell className="font-medium text-[var(--foreground)]">
+                    {e.category}
+                  </TableCell>
+                  <TableCell className="text-xs text-[var(--slate-secondary)]">
+                    {e.description || "—"}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="neutral" className="font-mono uppercase">
+                      {e.payment_method}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    {formatCurrency(e.amount, currency)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEdit(e)}
+                        aria-label="Edit expense"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setDeleteTarget(e)}
+                        aria-label="Delete expense"
+                        className="hover:bg-[var(--danger-subtle)] hover:text-[#DC2626]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+        </TableContainer>
       )}
+
+      {/* Create / Edit Modal */}
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col overflow-hidden">
+          <DialogHeader
+            title={editing ? "Edit Expense" : "Add Expense"}
+            onClose={() => setDialogOpen(false)}
+          />
+          <DialogContent className="space-y-4">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[#DC2626]/25 bg-[var(--danger-subtle)] p-3 text-xs text-[#DC2626]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            <FormField label="Category" required>
+              <Select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Amount" required>
+                <Input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="font-mono tabular-nums"
+                />
+              </FormField>
+              <FormField label="Date">
+                <Input
+                  type="date"
+                  value={expenseDate}
+                  onChange={(e) => setExpenseDate(e.target.value)}
+                />
+              </FormField>
+            </div>
+            <FormField label="Payment Method">
+              <Select
+                value={paymentMethod}
+                onChange={(e) =>
+                  setPaymentMethod(
+                    e.target.value as ExpenseRow["payment_method"]
+                  )
+                }
+              >
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="card">Card</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="other">Other</option>
+              </Select>
+            </FormField>
+            <FormField label="Description">
+              <Input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Reference / Bill #">
+              <Input
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </FormField>
+          </DialogContent>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              {editing ? "Save Changes" : "Save Expense"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete expense"
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.category}" (${formatCurrency(deleteTarget.amount, currency)})?`
+            : ""
+        }
+        confirmLabel="Delete"
+        loading={deleting}
+      />
     </div>
   );
 }

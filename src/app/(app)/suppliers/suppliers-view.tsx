@@ -2,9 +2,33 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Truck, Edit2, Phone, Mail, MapPin, X, Loader2 } from "lucide-react";
+import { Plus, Truck, Edit2, Phone, Mail, MapPin, AlertCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { createSupplier, updateSupplier } from "./actions";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
+import { FormField, Input, Textarea } from "@/components/ui/input";
+import { EmptyState, PageHeader } from "@/components/ui/states";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+} from "@/components/ui/dialog";
+import {
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
 
 export interface SupplierRow {
   id: string;
@@ -27,10 +51,22 @@ interface Props {
   migrationPending?: boolean;
 }
 
-export default function SuppliersView({ initialSuppliers, currency, migrationPending }: Props) {
+const PAGE_SIZE = 20;
+
+export default function SuppliersView({
+  initialSuppliers,
+  currency,
+  migrationPending,
+}: Props) {
   const router = useRouter();
+  const { toast } = useToast();
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "inactive"
+  >("all");
+  const [page, setPage] = useState(1);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SupplierRow | null>(null);
   const [saving, setSaving] = useState(false);
@@ -58,6 +94,11 @@ export default function SuppliersView({ initialSuppliers, currency, migrationPen
       );
     });
   }, [initialSuppliers, search, statusFilter]);
+
+  const paginated = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
 
   const totalPayable = useMemo(
     () => initialSuppliers.reduce((sum, s) => sum + s.outstanding_balance, 0),
@@ -97,7 +138,16 @@ export default function SuppliersView({ initialSuppliers, currency, migrationPen
     setSaving(true);
     setError("");
 
-    const payload = { name, contactPerson, phone, email, address, gstin, status, notes };
+    const payload = {
+      name,
+      contactPerson,
+      phone,
+      email,
+      address,
+      gstin,
+      status,
+      notes,
+    };
     const res = editing
       ? await updateSupplier(editing.id, payload)
       : await createSupplier(payload);
@@ -108,6 +158,11 @@ export default function SuppliersView({ initialSuppliers, currency, migrationPen
       return;
     }
 
+    toast({
+      title: editing ? "Supplier updated" : "Supplier added",
+      description: `${name} saved.`,
+      variant: "success",
+    });
     setDialogOpen(false);
     router.refresh();
   }
@@ -115,269 +170,309 @@ export default function SuppliersView({ initialSuppliers, currency, migrationPen
   return (
     <div className="space-y-6">
       {migrationPending && (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Suppliers database migration (<code className="font-mono">20261203162000_suppliers_purchases_expenses.sql</code>) is pending application.
+        <div
+          role="alert"
+          className="rounded-xl border border-[#D97706]/30 bg-[var(--warning-subtle)] p-4 text-sm text-[#D97706]"
+        >
+          Suppliers database migration (
+          <code className="font-mono">
+            20261203162000_suppliers_purchases_expenses.sql
+          </code>
+          ) is pending application.
         </div>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Suppliers</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage vendors, contact details, purchase volume, and payable balances
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openNew}
-          disabled={migrationPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          Add Supplier
-        </button>
-      </div>
+      <PageHeader
+        title="Suppliers"
+        description="Manage vendors, contact details, purchase volume, and payable balances"
+        actions={
+          <Button
+            variant="primary"
+            onClick={openNew}
+            disabled={migrationPending}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            Add Supplier
+          </Button>
+        }
+      />
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Suppliers</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{initialSuppliers.length}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Vendors</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {initialSuppliers.filter((s) => s.status === "active").length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Outstanding Payables</p>
-          <p className="mt-2 text-2xl font-bold text-amber-600 tabular-nums">
-            {formatCurrency(totalPayable, currency)}
-          </p>
-        </div>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+              Total Suppliers
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
+              {initialSuppliers.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+              Active Vendors
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
+              {initialSuppliers.filter((s) => s.status === "active").length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+              Outstanding Payables
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold text-[#D97706] tabular-nums">
+              {formatCurrency(totalPayable, currency)}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by supplier name, phone, contact, or GSTIN..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500"
-          />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          placeholder="Search by supplier name, phone, contact, or GSTIN..."
+          className="w-full sm:max-w-sm"
+        />
+        <div className="w-full sm:w-44">
+          <Select
+            aria-label="Filter supplier status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(
+                e.target.value as "all" | "active" | "inactive"
+              );
+              setPage(1);
+            }}
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </Select>
         </div>
-        <select
-          aria-label="Filter supplier status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500"
-        >
-          <option value="all">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
       </div>
 
       {/* List */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-            <Truck className="h-10 w-10 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-700">No suppliers found</p>
-            <p className="mt-1 text-xs text-slate-500">Add a supplier to start recording purchase orders.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Supplier</th>
-                  <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Purchases</th>
-                  <th className="px-4 py-3">Payable</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-900">{s.name}</div>
-                      {s.contact_person && (
-                        <div className="text-xs text-slate-500">Attn: {s.contact_person}</div>
-                      )}
-                      {s.address && (
-                        <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-                          <MapPin className="h-3 w-3 shrink-0" />
-                          <span className="truncate max-w-[220px]">{s.address}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 text-slate-700">
-                        <Phone className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{s.phone}</span>
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Truck className="h-5 w-5" />}
+          title="No suppliers found"
+          description="Add a supplier to start recording purchase orders."
+          action={
+            !search && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={openNew}
+                disabled={migrationPending}
+                leftIcon={<Plus className="h-4 w-4" />}
+              >
+                Add Supplier
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <TableContainer>
+          <Table className="min-w-[700px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Supplier</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Purchases</TableHead>
+                <TableHead>Payable</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginated.map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell>
+                    <div className="font-medium text-[var(--foreground)]">
+                      {s.name}
+                    </div>
+                    {s.contact_person && (
+                      <div className="text-xs text-[var(--slate-secondary)]">
+                        Attn: {s.contact_person}
                       </div>
-                      {s.email && (
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                          <Mail className="h-3 w-3 text-slate-400" />
-                          <span>{s.email}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      <div className="font-medium text-slate-900">{formatCurrency(s.total_purchased, currency)}</div>
-                      <div className="text-xs text-slate-500">{s.purchase_count} orders</div>
-                    </td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">
-                      <span className={s.outstanding_balance > 0 ? "text-amber-600" : "text-emerald-600"}>
-                        {formatCurrency(s.outstanding_balance, currency)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          s.status === "active"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {s.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(s)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                    )}
+                    {s.address && (
+                      <div className="mt-0.5 flex items-center gap-1 text-xs text-[var(--slate-secondary)]">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span className="max-w-[220px] truncate">
+                          {s.address}
+                        </span>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5 font-mono text-xs text-[var(--foreground)]">
+                      <Phone className="h-3.5 w-3.5 text-[var(--slate-secondary)]" />
+                      <span>{s.phone}</span>
+                    </div>
+                    {s.email && (
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--slate-secondary)]">
+                        <Mail className="h-3 w-3" />
+                        <span>{s.email}</span>
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    <div className="font-mono font-medium text-[var(--foreground)]">
+                      {formatCurrency(s.total_purchased, currency)}
+                    </div>
+                    <div className="text-xs text-[var(--slate-secondary)]">
+                      {s.purchase_count} orders
+                    </div>
+                  </TableCell>
+                  <TableCell className="font-mono font-semibold tabular-nums">
+                    <span
+                      className={
+                        s.outstanding_balance > 0
+                          ? "text-[#D97706]"
+                          : "text-[#16A34A]"
+                      }
+                    >
+                      {formatCurrency(s.outstanding_balance, currency)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={s.status === "active" ? "success" : "neutral"}
+                      className="capitalize"
+                    >
+                      {s.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEdit(s)}
+                      leftIcon={<Edit2 className="h-3.5 w-3.5" />}
+                    >
+                      Edit
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+          />
+        </TableContainer>
+      )}
 
       {/* Modal */}
-      {dialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h2 className="text-lg font-semibold text-slate-900">
-                {editing ? "Edit Supplier" : "Add Supplier"}
-              </h2>
-              <button type="button" onClick={() => setDialogOpen(false)} aria-label="Close">
-                <X className="h-5 w-5 text-slate-400 hover:text-slate-600" />
-              </button>
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col overflow-hidden">
+          <DialogHeader
+            title={editing ? "Edit Supplier" : "Add Supplier"}
+            onClose={() => setDialogOpen(false)}
+          />
+          <DialogContent className="space-y-4">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[#DC2626]/25 bg-[var(--danger-subtle)] p-3 text-xs text-[#DC2626]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Supplier Name" required>
+                <Input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </FormField>
+              <FormField label="Phone" required>
+                <Input
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="font-mono"
+                />
+              </FormField>
+              <FormField label="Contact Person">
+                <Input
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                />
+              </FormField>
+              <FormField label="Email">
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </FormField>
+              <FormField label="GSTIN">
+                <Input
+                  value={gstin}
+                  onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                  className="font-mono uppercase"
+                />
+              </FormField>
+              <FormField label="Status">
+                <Select
+                  value={status}
+                  onChange={(e) =>
+                    setStatus(e.target.value as "active" | "inactive")
+                  }
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </Select>
+              </FormField>
             </div>
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              {error && (
-                <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</div>
-              )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Supplier Name *</label>
-                  <input
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Phone *</label>
-                  <input
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Contact Person</label>
-                  <input
-                    value={contactPerson}
-                    onChange={(e) => setContactPerson(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Email</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">GSTIN</label>
-                  <input
-                    value={gstin}
-                    onChange={(e) => setGstin(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-700">Status</label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as "active" | "inactive")}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-700">Address</label>
-                <input
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-700">Notes</label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDialogOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {editing ? "Save Changes" : "Create Supplier"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <FormField label="Address">
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Notes">
+              <Textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </FormField>
+          </DialogContent>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              {editing ? "Save Changes" : "Create Supplier"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
     </div>
   );
 }

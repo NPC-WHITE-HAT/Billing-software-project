@@ -84,6 +84,7 @@ export default async function PurchasesPage() {
         purchase_price: Number(p.purchase_price || 0),
       }))}
       currency={context.business.currency}
+      timezone={context.business.timezone}
       defaultTaxRate={context.settings.taxRate}
       migrationPending={migrationPending}
     />

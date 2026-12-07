@@ -8,14 +8,29 @@ import {
   Boxes,
   AlertTriangle,
   History,
-  Search,
   PlusCircle,
   XCircle,
   ArrowUpRight,
   ArrowDownRight,
   ShieldAlert,
-  Loader2,
 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/states";
+import { useToast } from "@/components/ui/toast";
+import {
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export interface InventoryProduct {
   id: string;
@@ -45,57 +60,77 @@ interface Props {
   movements: InventoryMovement[];
   allowNegativeStock: boolean;
   userRole: string;
+  timezone?: string;
 }
+
+const PAGE_SIZE = 20;
 
 export default function InventoryView({
   products,
   movements,
   allowNegativeStock: initialAllowNeg,
   userRole,
+  timezone,
 }: Props) {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"levels" | "movements">("levels");
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProduct, setSelectedProduct] = useState<InventoryProduct | null>(null);
+  const [page, setPage] = useState(1);
+  const [selectedProduct, setSelectedProduct] =
+    useState<InventoryProduct | null>(null);
   const [isRestockOpen, setIsRestockOpen] = useState(false);
 
   const [allowNegStock, setAllowNegStock] = useState(initialAllowNeg);
   const [togglingPolicy, setTogglingPolicy] = useState(false);
 
-  // Metrics
-  const totalUnits = useMemo(() => {
-    return products.reduce((sum, p) => sum + Math.max(0, p.stock_quantity), 0);
-  }, [products]);
+  const totalUnits = useMemo(
+    () => products.reduce((sum, p) => sum + Math.max(0, p.stock_quantity), 0),
+    [products]
+  );
 
-  const lowStockCount = useMemo(() => {
-    return products.filter((p) => p.stock_quantity <= p.low_stock_threshold && p.stock_quantity > 0).length;
-  }, [products]);
+  const lowStockCount = useMemo(
+    () =>
+      products.filter(
+        (p) => p.stock_quantity <= p.low_stock_threshold && p.stock_quantity > 0
+      ).length,
+    [products]
+  );
 
-  const outOfStockCount = useMemo(() => {
-    return products.filter((p) => p.stock_quantity <= 0).length;
-  }, [products]);
+  const outOfStockCount = useMemo(
+    () => products.filter((p) => p.stock_quantity <= 0).length,
+    [products]
+  );
 
-  // Filtered Products
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      return (
-        !searchTerm.trim() ||
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    });
+    const q = searchTerm.trim().toLowerCase();
+    return products.filter(
+      (p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q)
+    );
   }, [products, searchTerm]);
 
-  // Filtered Movements
   const filteredMovements = useMemo(() => {
-    return movements.filter((m) => {
-      return (
-        !searchTerm.trim() ||
-        (m.product_name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (m.product_sku || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (m.notes || "").toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    });
+    const q = searchTerm.trim().toLowerCase();
+    return movements.filter(
+      (m) =>
+        !q ||
+        (m.product_name || "").toLowerCase().includes(q) ||
+        (m.product_sku || "").toLowerCase().includes(q) ||
+        (m.notes || "").toLowerCase().includes(q)
+    );
   }, [movements, searchTerm]);
+
+  const paginatedProducts = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredProducts.slice(start, start + PAGE_SIZE);
+  }, [filteredProducts, page]);
+
+  const paginatedMovements = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredMovements.slice(start, start + PAGE_SIZE);
+  }, [filteredMovements, page]);
 
   async function handleToggleNegativeStock() {
     setTogglingPolicy(true);
@@ -104,11 +139,25 @@ export default function InventoryView({
       const res = await updateNegativeStockSetting(nextVal);
       if (res.success) {
         setAllowNegStock(nextVal);
+        toast({
+          title: "Inventory policy updated",
+          description: nextVal
+            ? "Negative stock billing is now allowed."
+            : "Negative stock billing is now prevented.",
+          variant: "success",
+        });
       } else {
-        alert(res.error || "Failed to update policy.");
+        toast({
+          title: "Failed to update policy",
+          description: res.error || "Please try again.",
+          variant: "error",
+        });
       }
     } catch {
-      alert("Error updating policy.");
+      toast({
+        title: "Error updating policy",
+        variant: "error",
+      });
     } finally {
       setTogglingPolicy(false);
     }
@@ -122,291 +171,299 @@ export default function InventoryView({
   return (
     <div className="space-y-6">
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Total In-Stock Units
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-              <Boxes className="w-4 h-4" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+                Total In-Stock Units
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-subtle)] text-[#2563EB]">
+                <Boxes className="h-4 w-4" />
+              </div>
             </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold font-mono text-white">
-            {totalUnits}
-          </div>
-          <div className="mt-1 text-xs text-slate-400">
-            Across {products.length} product SKUs
-          </div>
-        </div>
+            <div className="mt-3 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
+              {totalUnits}
+            </div>
+            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
+              Across {products.length} product SKUs
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Low Stock Alerts
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
-              <AlertTriangle className="w-4 h-4" />
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+                Low Stock Alerts
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--warning-subtle)] text-[#D97706]">
+                <AlertTriangle className="h-4 w-4" />
+              </div>
             </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold font-mono text-amber-400">
-            {lowStockCount}
-          </div>
-          <div className="mt-1 text-xs text-slate-400">Below safety threshold</div>
-        </div>
+            <div className="mt-3 font-mono text-2xl font-semibold text-[#D97706] tabular-nums">
+              {lowStockCount}
+            </div>
+            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
+              Below safety threshold
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Out of Stock
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center">
-              <XCircle className="w-4 h-4" />
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+                Out of Stock
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--danger-subtle)] text-[#DC2626]">
+                <XCircle className="h-4 w-4" />
+              </div>
             </div>
-          </div>
-          <div className="mt-3 text-2xl font-bold font-mono text-red-400">
-            {outOfStockCount}
-          </div>
-          <div className="mt-1 text-xs text-slate-400">Immediate re-order required</div>
-        </div>
+            <div className="mt-3 font-mono text-2xl font-semibold text-[#DC2626] tabular-nums">
+              {outOfStockCount}
+            </div>
+            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
+              Immediate restock needed
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-lg">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Negative Stock Policy
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
-              <ShieldAlert className="w-4 h-4" />
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
+                Negative Stock Policy
+              </span>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--foreground)]">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
             </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between">
-            <span
-              className={`text-sm font-bold font-mono ${
-                allowNegStock ? "text-amber-400" : "text-emerald-400"
-              }`}
-            >
-              {allowNegStock ? "Allowed" : "Strictly Prevented"}
-            </span>
-            {(userRole === "owner" || userRole === "admin") && (
-              <button
-                disabled={togglingPolicy}
-                onClick={handleToggleNegativeStock}
-                className="text-[11px] underline text-slate-400 hover:text-white transition disabled:opacity-50"
-              >
-                {togglingPolicy ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : allowNegStock ? (
-                  "Enforce Prevention"
-                ) : (
-                  "Allow Negative"
-                )}
-              </button>
-            )}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-500">
-            {allowNegStock
-              ? "Cashier can bill when count is 0"
-              : "Invoicing blocked if stock < quantity"}
-          </div>
-        </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <Badge variant={allowNegStock ? "warning" : "success"}>
+                {allowNegStock ? "Allowed" : "Prevented"}
+              </Badge>
+              {(userRole === "owner" || userRole === "admin") && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  loading={togglingPolicy}
+                  onClick={handleToggleNegativeStock}
+                  className="h-7 px-2 text-xs"
+                >
+                  {allowNegStock ? "Enforce" : "Allow"}
+                </Button>
+              )}
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--slate-secondary)]">
+              {allowNegStock
+                ? "Cashiers can bill when count is 0"
+                : "Invoicing blocked if stock < qty"}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Tabs & Search Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Tabs */}
-        <div className="flex items-center gap-2 rounded-xl bg-slate-900 p-1 border border-slate-800 w-fit">
-          <button
-            onClick={() => setActiveTab("levels")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition ${
-              activeTab === "levels"
-                ? "bg-blue-600 text-white shadow-md"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <Boxes className="w-3.5 h-3.5" />
-            <span>Stock Levels & Restock</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("movements")}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition ${
-              activeTab === "movements"
-                ? "bg-blue-600 text-white shadow-md"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-            <span>Audit Trail & Movements ({movements.length})</span>
-          </button>
-        </div>
+      {/* Tabs + Search */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val as "levels" | "movements");
+          setPage(1);
+        }}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList>
+            <TabsTrigger value="levels">
+              <Boxes className="h-3.5 w-3.5" />
+              <span>Stock Levels ({filteredProducts.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="movements">
+              <History className="h-3.5 w-3.5" />
+              <span>Audit Trail ({filteredMovements.length})</span>
+            </TabsTrigger>
+          </TabsList>
 
-        {/* Search */}
-        <div className="relative max-w-xs w-full">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
-          <input
+          <SearchInput
             id="inventory-search"
-            name="inventorySearch"
-            type="text"
             aria-label="Search inventory or movements"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(val) => {
+              setSearchTerm(val);
+              setPage(1);
+            }}
             placeholder={
               activeTab === "levels"
                 ? "Search product or SKU..."
                 : "Filter movements by product or note..."
             }
-            className="w-full rounded-xl border border-slate-800 bg-slate-900 pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+            className="w-full sm:max-w-xs"
           />
         </div>
-      </div>
 
-      {/* TAB 1: Stock Levels */}
-      {activeTab === "levels" && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 shadow-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-4">Product</th>
-                  <th className="py-3.5 px-4">SKU</th>
-                  <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4 text-center">Current Stock</th>
-                  <th className="py-3.5 px-4 text-center">Safety Threshold</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Quick Restock</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {filteredProducts.map((p) => {
-                  const isOut = p.stock_quantity <= 0;
-                  const isLow = p.stock_quantity <= p.low_stock_threshold;
-
-                  return (
-                    <tr key={p.id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3.5 px-4 font-semibold text-slate-100">
-                        {p.name}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-blue-400">
-                        {p.sku}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-400">
-                        {p.category_name || "General"}
-                      </td>
-                      <td className="py-3.5 px-4 text-center font-mono font-bold text-white">
-                        {p.stock_quantity}
-                      </td>
-                      <td className="py-3.5 px-4 text-center font-mono text-xs text-slate-400">
-                        {p.low_stock_threshold}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        {isOut ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/20">
-                            Out of stock
-                          </span>
-                        ) : isLow ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            Low stock
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            In stock
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={() => handleOpenRestock(p)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-400 hover:text-blue-300 text-xs font-semibold border border-blue-500/20 transition"
-                        >
-                          <PlusCircle className="w-3.5 h-3.5" />
-                          <span>Restock</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: Audit Trail & Movements */}
-      {activeTab === "movements" && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 shadow-xl overflow-hidden">
-          {filteredMovements.length === 0 ? (
-            <div className="py-16 text-center text-slate-500">
-              <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm font-semibold text-slate-300">No stock movements recorded</p>
-              <p className="text-xs text-slate-400 mt-1">
-                Movements are automatically logged on every invoice sale and restock adjustment.
-              </p>
-            </div>
+        <TabsContent value="levels">
+          {filteredProducts.length === 0 ? (
+            <EmptyState
+              icon={<Boxes className="h-5 w-5" />}
+              title="No matching inventory items"
+              description="Try adjusting your search query."
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-950/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="py-3.5 px-4">Date & Time</th>
-                    <th className="py-3.5 px-4">Product & SKU</th>
-                    <th className="py-3.5 px-4">Type</th>
-                    <th className="py-3.5 px-4 text-center">Change</th>
-                    <th className="py-3.5 px-4 text-center">Previous &rarr; New</th>
-                    <th className="py-3.5 px-4">Notes / Invoice Ref</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {filteredMovements.map((m) => {
-                    const isPositive = m.quantity_delta > 0;
+            <TableContainer>
+              <Table className="min-w-[700px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Product</TableHead>
+                    <TableHead>SKU</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead className="text-center">Current Stock</TableHead>
+                    <TableHead className="text-center">Min Threshold</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedProducts.map((p) => {
+                    const isOut = p.stock_quantity <= 0;
+                    const isLow = p.stock_quantity <= p.low_stock_threshold;
 
                     return (
-                      <tr key={m.id} className="hover:bg-slate-800/30 transition text-xs">
-                        <td className="py-3 px-4 text-slate-400">
-                          {formatDate(m.created_at)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-100">
+                      <TableRow key={p.id}>
+                        <TableCell className="font-medium">
+                          {p.name}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-[#2563EB]">
+                          {p.sku}
+                        </TableCell>
+                        <TableCell className="text-xs text-[var(--slate-secondary)]">
+                          {p.category_name || "General"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-semibold tabular-nums">
+                          {p.stock_quantity}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-xs text-[var(--slate-secondary)] tabular-nums">
+                          {p.low_stock_threshold}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {isOut ? (
+                            <Badge variant="danger">Out of stock</Badge>
+                          ) : isLow ? (
+                            <Badge variant="warning">Low stock</Badge>
+                          ) : (
+                            <Badge variant="success">In stock</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenRestock(p)}
+                            leftIcon={<PlusCircle className="h-3.5 w-3.5 text-[#2563EB]" />}
+                          >
+                            Adjust
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalItems={filteredProducts.length}
+                onPageChange={setPage}
+              />
+            </TableContainer>
+          )}
+        </TabsContent>
+
+        <TabsContent value="movements">
+          {filteredMovements.length === 0 ? (
+            <EmptyState
+              icon={<History className="h-5 w-5" />}
+              title="No stock movements recorded"
+              description="Movements are automatically logged on every invoice sale, purchase, and manual adjustment."
+            />
+          ) : (
+            <TableContainer>
+              <Table className="min-w-[740px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Date & Time</TableHead>
+                    <TableHead>Product & SKU</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead className="text-center">Change</TableHead>
+                    <TableHead className="text-center">
+                      Previous &rarr; New
+                    </TableHead>
+                    <TableHead>Notes / Reference</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedMovements.map((m) => {
+                    const isPositive = m.quantity_delta > 0;
+                    return (
+                      <TableRow key={m.id}>
+                        <TableCell className="text-xs text-[var(--slate-secondary)] whitespace-nowrap">
+                          {formatDate(m.created_at, timezone)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium text-[var(--foreground)]">
                             {m.product_name || "Unknown Product"}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-400">
-                            {m.product_sku || ""}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="capitalize px-2 py-0.5 rounded-md font-semibold text-[10px] bg-slate-800 text-slate-300">
+                          {m.product_sku && (
+                            <div className="font-mono text-[11px] text-[var(--slate-secondary)]">
+                              {m.product_sku}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="neutral" className="capitalize">
                             {m.type}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-center font-mono font-bold">
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-semibold tabular-nums">
                           <span
                             className={`inline-flex items-center gap-0.5 ${
-                              isPositive ? "text-emerald-400" : "text-red-400"
+                              isPositive ? "text-[#16A34A]" : "text-[#DC2626]"
                             }`}
                           >
                             {isPositive ? (
-                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              <ArrowUpRight className="h-3.5 w-3.5" />
                             ) : (
-                              <ArrowDownRight className="w-3.5 h-3.5" />
+                              <ArrowDownRight className="h-3.5 w-3.5" />
                             )}
-                            {isPositive ? `+${m.quantity_delta}` : m.quantity_delta}
+                            {isPositive
+                              ? `+${m.quantity_delta}`
+                              : m.quantity_delta}
                           </span>
-                        </td>
-                        <td className="py-3 px-4 text-center font-mono text-slate-400">
-                          {m.previous_stock} &rarr; <span className="font-bold text-white">{m.new_stock}</span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-400 truncate max-w-xs">
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-xs text-[var(--slate-secondary)] tabular-nums">
+                          {m.previous_stock} &rarr;{" "}
+                          <strong className="font-semibold text-[var(--foreground)]">
+                            {m.new_stock}
+                          </strong>
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate text-xs text-[var(--slate-secondary)]">
                           {m.notes || "-"}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalItems={filteredMovements.length}
+                onPageChange={setPage}
+              />
+            </TableContainer>
           )}
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
 
-      {/* Restock Modal */}
       <RestockModal
         isOpen={isRestockOpen}
         onClose={() => setIsRestockOpen(false)}
@@ -415,4 +472,3 @@ export default function InventoryView({
     </div>
   );
 }
-

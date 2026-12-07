@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { isWhatsAppConfigured } from "@/lib/whatsapp/client";
+import { PageHeader } from "@/components/ui/states";
 import SettingsForm from "./settings-form";
 
 export const metadata = {
-  title: "Shop Settings | Qelanto Business OS",
+  title: "Settings | QELANTO",
 };
 
 export default async function SettingsPage() {
@@ -20,14 +21,10 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Shop Preferences & Configuration
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Manage business identity, GST tax percentage, invoice numbering and cloud integrations
-        </p>
-      </div>
+      <PageHeader
+        title="Business Settings"
+        description="Manage business identity, tax configuration, invoice numbering, and cloud integrations"
+      />
 
       <SettingsForm
         initialData={{

@@ -3,21 +3,45 @@
 import { useState, useMemo } from "react";
 import { formatCurrency } from "@/lib/utils";
 import ProductDialog, { CategoryOption, ProductItem } from "./product-dialog";
-import { archiveProduct, bulkImportProducts, type ProductImportMeta } from "./actions";
+import {
+  archiveProduct,
+  bulkImportProducts,
+  type ProductImportMeta,
+} from "./actions";
 import ExcelImportModal from "@/components/import/excel-import-modal";
 import { parseProductSpreadsheet } from "@/lib/import/spreadsheet";
 import type { BulkProductInput } from "@/lib/import/schemas";
 import {
-  Search,
+  resolveBusinessCategory,
+  type BusinessCategorySlug,
+} from "@/lib/categories/registry";
+import {
   Plus,
   Edit,
   Trash2,
   Package,
   AlertTriangle,
   CheckCircle2,
-  Filter,
   FileSpreadsheet,
+  ArrowUpDown,
 } from "lucide-react";
+import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/states";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
+import {
+  Pagination,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface ProductRow extends ProductItem {
   category?: {
@@ -30,32 +54,52 @@ interface Props {
   initialProducts: ProductRow[];
   categories: CategoryOption[];
   businessName: string;
+  currency?: string;
+  categorySlug?: BusinessCategorySlug;
 }
 
-export default function ProductTable({ initialProducts, categories, businessName }: Props) {
+type SortKey = "name" | "price_asc" | "price_desc" | "stock_asc";
+
+const PAGE_SIZE = 20;
+
+export default function ProductTable({
+  initialProducts,
+  categories,
+  businessName,
+  currency = "INR",
+  categorySlug,
+}: Props) {
+  const { toast } = useToast();
+  const categoryDef = resolveBusinessCategory({ categorySlug });
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<SortKey>("name");
+  const [page, setPage] = useState(1);
 
-  const [categoriesList, setCategoriesList] = useState<CategoryOption[]>(categories);
+  const [categoriesList, setCategoriesList] =
+    useState<CategoryOption[]>(categories);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<ProductItem | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const filteredProducts = useMemo(() => {
-    return initialProducts.filter((item) => {
-      // Search
+    const query = searchTerm.trim().toLowerCase();
+    const list = initialProducts.filter((item) => {
       const searchMatch =
-        !searchTerm.trim() ||
-        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.sku.toLowerCase().includes(searchTerm.toLowerCase());
+        !query ||
+        item.name.toLowerCase().includes(query) ||
+        item.sku.toLowerCase().includes(query);
 
-      // Category
       const catMatch =
         selectedCategory === "all" || item.category_id === selectedCategory;
 
-      // Stock
       let stockMatch = true;
       if (stockFilter === "low") {
         stockMatch = item.stock_quantity <= item.low_stock_threshold;
@@ -65,19 +109,52 @@ export default function ProductTable({ initialProducts, categories, businessName
 
       return searchMatch && catMatch && stockMatch;
     });
-  }, [initialProducts, searchTerm, selectedCategory, stockFilter]);
 
-  async function handleArchive(id: string, name: string) {
-    if (!confirm(`Are you sure you want to remove "${name}" from active products?`)) {
-      return;
+    const sorted = [...list];
+    if (sortBy === "name") {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortBy === "price_asc") {
+      sorted.sort((a, b) => a.selling_price - b.selling_price);
+    } else if (sortBy === "price_desc") {
+      sorted.sort((a, b) => b.selling_price - a.selling_price);
+    } else if (sortBy === "stock_asc") {
+      sorted.sort((a, b) => a.stock_quantity - b.stock_quantity);
     }
-    setDeletingId(id);
+    return sorted;
+  }, [initialProducts, searchTerm, selectedCategory, stockFilter, sortBy]);
+
+  const paginatedProducts = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredProducts.slice(start, start + PAGE_SIZE);
+  }, [filteredProducts, page]);
+
+  async function confirmArchive() {
+    if (!archiveTarget) return;
+    setDeleting(true);
     try {
-      await archiveProduct(id);
-    } catch (e) {
-      console.error(e);
+      const res = await archiveProduct(archiveTarget.id);
+      if (res && "error" in res && res.error) {
+        toast({
+          title: "Could not archive product",
+          description: String(res.error),
+          variant: "error",
+        });
+      } else {
+        toast({
+          title: "Product archived",
+          description: `"${archiveTarget.name}" removed from active catalog.`,
+          variant: "success",
+        });
+      }
+    } catch {
+      toast({
+        title: "Archive failed",
+        description: "Please try again.",
+        variant: "error",
+      });
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
+      setArchiveTarget(null);
     }
   }
 
@@ -100,186 +177,247 @@ export default function ProductTable({ initialProducts, categories, businessName
     setIsDialogOpen(true);
   }
 
+  const starterCategoryName =
+    categoryDef.defaultStarterProductCategories[0]?.name || "General";
+
   return (
     <div className="space-y-4">
-      {/* Action Header & Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" aria-hidden="true" />
-          <input
+      {/* Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <SearchInput
             id="products-search"
-            name="productsSearch"
-            type="text"
             aria-label="Search products by name or SKU"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(val) => {
+              setSearchTerm(val);
+              setPage(1);
+            }}
             placeholder="Search by product name or SKU..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-900/90 pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+            className="w-full sm:max-w-xs"
           />
-        </div>
 
-        {/* Filters & Add Product */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300">
-            <Filter className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-            <select
+          <div className="w-full sm:w-44">
+            <Select
               id="products-category-filter"
-              name="categoryFilter"
               aria-label="Filter by product category"
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-transparent text-white focus:outline-none"
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setPage(1);
+              }}
             >
-              <option value="all" className="bg-slate-900">All Categories</option>
+              <option value="all">All Categories</option>
               {categoriesList.map((c) => (
-                <option key={c.id} value={c.id} className="bg-slate-900">
+                <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300">
-            <select
+          <div className="w-full sm:w-40">
+            <Select
               id="products-stock-filter"
-              name="stockFilter"
               aria-label="Filter by stock status"
               value={stockFilter}
-              onChange={(e) => setStockFilter(e.target.value)}
-              className="bg-transparent text-white focus:outline-none"
+              onChange={(e) => {
+                setStockFilter(e.target.value);
+                setPage(1);
+              }}
             >
-              <option value="all" className="bg-slate-900">All Stock</option>
-              <option value="low" className="bg-slate-900">Low Stock Alert</option>
-              <option value="out" className="bg-slate-900">Out of Stock</option>
-            </select>
+              <option value="all">All Stock</option>
+              <option value="low">Low Stock</option>
+              <option value="out">Out of Stock</option>
+            </Select>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsImportOpen(true)}
-            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Import Excel</span>
-          </button>
+          <div className="w-full sm:w-44">
+            <Select
+              id="products-sort"
+              aria-label="Sort products"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+            >
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="stock_asc">Stock: Lowest First</option>
+            </Select>
+          </div>
+        </div>
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            onClick={() => setIsImportOpen(true)}
+            leftIcon={<FileSpreadsheet className="h-4 w-4 text-[#16A34A]" />}
           >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Add Product</span>
-          </button>
+            Import Excel
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleOpenCreate}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            Add Product
+          </Button>
         </div>
       </div>
 
       {/* Product Table */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 shadow-xl overflow-hidden">
-        {filteredProducts.length === 0 ? (
-          <div className="py-16 text-center text-slate-500">
-            <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
-            <p className="text-base font-semibold text-slate-300">No products found</p>
-            <p className="text-xs text-slate-400 mt-1">
-              {searchTerm ? "No products matching your search filter." : "Click Add Product to start building your catalog."}
-            </p>
-            {!searchTerm && (
-              <button
+      {filteredProducts.length === 0 ? (
+        <EmptyState
+          icon={<Package className="h-5 w-5" />}
+          title="No products found"
+          description={
+            searchTerm || selectedCategory !== "all" || stockFilter !== "all"
+              ? "Try adjusting your search or filter criteria."
+              : "Add your first product to start building your catalog."
+          }
+          action={
+            !searchTerm && (
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={handleOpenCreate}
-                className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500 transition"
+                leftIcon={<Plus className="h-4 w-4" />}
               >
-                <Plus className="w-3.5 h-3.5" /> Add First Product
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-4">Product & Category</th>
-                  <th className="py-3.5 px-4">SKU / Code</th>
-                  <th className="py-3.5 px-4 text-right">Selling Price</th>
-                  <th className="py-3.5 px-4 text-right">Purchase Cost</th>
-                  <th className="py-3.5 px-4 text-center">Stock Level</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {filteredProducts.map((p) => {
-                  const isLow = p.stock_quantity <= p.low_stock_threshold;
-                  const isOut = p.stock_quantity <= 0;
+                Add First Product
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <TableContainer>
+          <Table className="min-w-[720px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Product & Category</TableHead>
+                <TableHead>SKU / Code</TableHead>
+                <TableHead className="text-right">
+                  <span className="inline-flex items-center gap-1">
+                    Selling Price
+                    <ArrowUpDown className="h-3 w-3 opacity-50" />
+                  </span>
+                </TableHead>
+                <TableHead className="text-right">Purchase Cost</TableHead>
+                <TableHead className="text-center">Stock Level</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginatedProducts.map((p) => {
+                const isLow = p.stock_quantity <= p.low_stock_threshold;
+                const isOut = p.stock_quantity <= 0;
 
-                  return (
-                    <tr key={p.id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-100">{p.name}</div>
-                        <div className="text-xs text-slate-400">
-                          {p.category?.name || "Uncategorized"}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-blue-400">
-                        {p.sku}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono font-semibold text-white">
-                        {formatCurrency(p.selling_price)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-xs text-slate-400">
-                        {p.purchase_price ? formatCurrency(p.purchase_price) : "-"}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        {isOut ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/20">
-                            <AlertTriangle className="w-3 h-3" /> Out of stock (0)
-                          </span>
-                        ) : isLow ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            <AlertTriangle className="w-3 h-3" /> Low Stock ({p.stock_quantity})
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            <CheckCircle2 className="w-3 h-3" /> {p.stock_quantity} in stock
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(p)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                            title="Edit Product"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            disabled={deletingId === p.id}
-                            onClick={() => handleArchive(p.id, p.name)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition"
-                            title="Archive Product"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      <div className="font-medium text-[var(--foreground)]">
+                        {p.name}
+                      </div>
+                      <div className="text-xs text-[var(--slate-secondary)]">
+                        {p.category?.name || "Uncategorized"}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-medium text-[#2563EB]">
+                      {p.sku}
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                      {formatCurrency(p.selling_price, currency)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs text-[var(--slate-secondary)] tabular-nums">
+                      {p.purchase_price
+                        ? formatCurrency(p.purchase_price, currency)
+                        : "-"}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {isOut ? (
+                        <Badge variant="danger">
+                          <AlertTriangle className="h-3 w-3" /> Out of stock (0)
+                        </Badge>
+                      ) : isLow ? (
+                        <Badge variant="warning">
+                          <AlertTriangle className="h-3 w-3" /> Low (
+                          {p.stock_quantity})
+                        </Badge>
+                      ) : (
+                        <Badge variant="success">
+                          <CheckCircle2 className="h-3 w-3" /> {p.stock_quantity}{" "}
+                          in stock
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleOpenEdit(p)}
+                          title="Edit Product"
+                          aria-label={`Edit ${p.name}`}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            setArchiveTarget({ id: p.id, name: p.name })
+                          }
+                          title="Archive Product"
+                          aria-label={`Archive ${p.name}`}
+                          className="hover:bg-[var(--danger-subtle)] hover:text-[#DC2626]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
 
-      {/* Modal Dialogs */}
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={filteredProducts.length}
+            onPageChange={setPage}
+          />
+        </TableContainer>
+      )}
+
+      {/* Create / Edit Dialog */}
       <ProductDialog
         isOpen={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}
         productToEdit={productToEdit}
         categories={categoriesList}
-        onCategoryAdded={(newCat) => setCategoriesList((prev) => [...prev, newCat])}
+        currency={currency}
+        categorySlug={categorySlug}
+        onCategoryAdded={(newCat) =>
+          setCategoriesList((prev) => [...prev, newCat])
+        }
       />
 
+      {/* Archive Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={confirmArchive}
+        title="Archive product"
+        description={
+          archiveTarget
+            ? `Are you sure you want to remove "${archiveTarget.name}" from active products?`
+            : ""
+        }
+        confirmLabel="Archive"
+        loading={deleting}
+      />
+
+      {/* Bulk Excel Import */}
       <ExcelImportModal<BulkProductInput, ProductImportMeta>
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}
@@ -300,15 +438,52 @@ export default function ProductTable({ initialProducts, categories, businessName
           "Low Stock Alert",
         ]}
         sampleRows={[
-          ["Slim Fit Linen Shirt", "SHRT-LIN-01", "Men's Wear", 1299, 750, 25, 5],
-          ["Classic Denim Jeans", "JEAN-DNM-02", "Denim", 1899, 1100, 18, 4],
+          [
+            categoryDef.exampleProductPlaceholder,
+            categoryDef.exampleSkuPlaceholder,
+            starterCategoryName,
+            1299,
+            750,
+            25,
+            5,
+          ],
         ]}
         previewColumns={[
-          { key: "name", label: "Product Name", render: (r) => <span className="font-medium text-slate-900">{r.name}</span> },
-          { key: "sku", label: "SKU", render: (r) => <span className="font-mono text-blue-700">{r.sku}</span> },
-          { key: "category", label: "Category", render: (r) => r.categoryName || "Uncategorized" },
-          { key: "price", label: "Selling Price", align: "right", render: (r) => <span className="font-mono">{formatCurrency(r.sellingPrice)}</span> },
-          { key: "stock", label: "Stock", align: "center", render: (r) => <span className="font-mono">{r.stockQuantity}</span> },
+          {
+            key: "name",
+            label: "Product Name",
+            render: (r) => <span className="font-medium">{r.name}</span>,
+          },
+          {
+            key: "sku",
+            label: "SKU",
+            render: (r) => (
+              <span className="font-mono text-[#2563EB]">{r.sku}</span>
+            ),
+          },
+          {
+            key: "category",
+            label: "Category",
+            render: (r) => r.categoryName || "Uncategorized",
+          },
+          {
+            key: "price",
+            label: "Selling Price",
+            align: "right",
+            render: (r) => (
+              <span className="font-mono tabular-nums">
+                {formatCurrency(r.sellingPrice, currency)}
+              </span>
+            ),
+          },
+          {
+            key: "stock",
+            label: "Stock",
+            align: "center",
+            render: (r) => (
+              <span className="font-mono tabular-nums">{r.stockQuantity}</span>
+            ),
+          },
         ]}
         parseFile={parseProductSpreadsheet}
         onConfirmImport={bulkImportProducts}
@@ -317,7 +492,10 @@ export default function ProductTable({ initialProducts, categories, businessName
           if (created.length > 0) {
             setCategoriesList((prev) => {
               const existingIds = new Set(prev.map((c) => c.id));
-              return [...prev, ...created.filter((c) => !existingIds.has(c.id))];
+              return [
+                ...prev,
+                ...created.filter((c) => !existingIds.has(c.id)),
+              ];
             });
           }
         }}
@@ -325,4 +503,3 @@ export default function ProductTable({ initialProducts, categories, businessName
     </div>
   );
 }
-

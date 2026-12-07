@@ -2,7 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { createCustomer, updateCustomer, CustomerFormData } from "./actions";
-import { X, Loader2, AlertCircle, MessageSquare } from "lucide-react";
+import { AlertCircle, MessageSquare } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { FormField, Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 
 export interface CustomerItem {
   id: string;
@@ -30,6 +39,7 @@ function CustomerFormInner({
   onCreated?: (customer: CustomerItem) => void;
 }) {
   const isEditing = Boolean(customerToEdit);
+  const { toast } = useToast();
 
   const [name, setName] = useState(customerToEdit?.name || "");
   const [phone, setPhone] = useState(customerToEdit?.phone || "");
@@ -63,6 +73,11 @@ function CustomerFormInner({
           setLoading(false);
           return;
         }
+        toast({
+          title: "Customer updated",
+          description: `${name} saved.`,
+          variant: "success",
+        });
       } else {
         const res = await createCustomer(payload);
         if (res.error) {
@@ -73,6 +88,11 @@ function CustomerFormInner({
         if (res.customer) {
           onCreated?.(res.customer);
         }
+        toast({
+          title: "Customer registered",
+          description: `${name} added to directory.`,
+          variant: "success",
+        });
       }
 
       onClose();
@@ -84,49 +104,42 @@ function CustomerFormInner({
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-        <h2 className="text-lg font-bold text-white">
-          {isEditing ? "Edit Customer Details" : "Register New Customer"}
-        </h2>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+    <form onSubmit={handleSubmit} className="flex flex-col overflow-hidden">
+      <DialogHeader
+        title={isEditing ? "Edit Customer" : "Add Customer"}
+        description="Save contact details for faster billing and digital receipts"
+        onClose={onClose}
+      />
 
-      {error && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-400">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
+      <DialogContent className="space-y-4">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-[#DC2626]/25 bg-[var(--danger-subtle)] p-3 text-xs text-[#DC2626]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <div>
-          <label htmlFor="customer-name" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-            Customer Name *
-          </label>
-          <input
+        <FormField label="Customer Name" htmlFor="customer-name" required>
+          <Input
             id="customer-name"
             name="name"
-            type="text"
             autoComplete="name"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Ananya Sharma"
-            className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label htmlFor="customer-phone" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-            Phone Number (WhatsApp) *
-          </label>
-          <input
+        <FormField
+          label="Phone Number (WhatsApp)"
+          htmlFor="customer-phone"
+          required
+        >
+          <Input
             id="customer-phone"
             name="phone"
             type="tel"
@@ -135,15 +148,12 @@ function CustomerFormInner({
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="9876543210"
-            className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-mono text-white focus:border-blue-500 focus:outline-none"
+            className="font-mono"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label htmlFor="customer-email" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-            Email (Optional)
-          </label>
-          <input
+        <FormField label="Email (Optional)" htmlFor="customer-email">
+          <Input
             id="customer-email"
             name="email"
             type="email"
@@ -151,68 +161,55 @@ function CustomerFormInner({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ananya@example.com"
-            className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label htmlFor="customer-address" className="block text-xs font-medium text-slate-300 uppercase tracking-wider mb-1">
-            Address / Area (Optional)
-          </label>
-          <input
+        <FormField label="Address / Area (Optional)" htmlFor="customer-address">
+          <Input
             id="customer-address"
             name="address"
-            type="text"
             autoComplete="street-address"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="e.g. Gandhi Nagar, 2nd Cross"
-            className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+            placeholder="Street, Area, City"
           />
-        </div>
+        </FormField>
 
-        {/* WhatsApp Consent */}
-        <div className="p-3.5 rounded-xl border border-slate-800 bg-slate-800/40">
-          <label htmlFor="customer-whatsapp-consent" className="flex items-start gap-3 cursor-pointer">
-            <input
-              id="customer-whatsapp-consent"
-              name="whatsappConsent"
-              type="checkbox"
-              checked={whatsappConsent}
-              onChange={(e) => setWhatsappConsent(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 bg-slate-700 border-slate-600"
-            />
-            <div className="text-xs">
-              <span className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
-                Customer consented to WhatsApp receipts
-              </span>
-              <p className="text-slate-400 mt-0.5">
-                Allows sending official utility invoice PDFs directly to customer&apos;s WhatsApp.
-              </p>
+        <label
+          htmlFor="customer-whatsapp-consent"
+          className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/60 p-3"
+        >
+          <div className="flex items-center gap-2.5">
+            <MessageSquare className="h-4 w-4 text-[#16A34A] shrink-0" />
+            <div>
+              <div className="text-xs font-semibold text-[var(--foreground)]">
+                WhatsApp Invoice Consent
+              </div>
+              <div className="text-[11px] text-[var(--slate-secondary)]">
+                Allow sending PDF bills via WhatsApp
+              </div>
             </div>
-          </label>
-        </div>
+          </div>
+          <input
+            id="customer-whatsapp-consent"
+            name="whatsappConsent"
+            type="checkbox"
+            checked={whatsappConsent}
+            onChange={(e) => setWhatsappConsent(e.target.checked)}
+            className="h-4 w-4 rounded accent-[#2563EB] cursor-pointer"
+          />
+        </label>
+      </DialogContent>
 
-        <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-5 py-2 rounded-xl bg-blue-600 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-500 transition disabled:opacity-50 flex items-center gap-2"
-          >
-            {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {isEditing ? "Save Changes" : "Save Customer"}
-          </button>
-        </div>
-      </form>
-    </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={loading}>
+          {isEditing ? "Save Changes" : "Add Customer"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -222,16 +219,14 @@ export default function CustomerDialog({
   customerToEdit,
   onCreated,
 }: Props) {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <Dialog open={isOpen} onClose={onClose} maxWidthClass="max-w-md">
       <CustomerFormInner
         key={customerToEdit?.id || "new-customer"}
         customerToEdit={customerToEdit}
         onClose={onClose}
         onCreated={onCreated}
       />
-    </div>
+    </Dialog>
   );
 }

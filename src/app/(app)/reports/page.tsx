@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { ErrorState, PageHeader } from "@/components/ui/states";
 import ReportsView, {
   CustomerOption,
   InvoiceReportItem,
@@ -115,14 +116,12 @@ export default async function ReportsPage() {
 
   if (queryError) {
     return (
-      <div className="-m-4 min-h-full bg-slate-50 p-4 sm:-m-6 sm:p-6">
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800 shadow-sm"
-        >
-          <p className="font-semibold">Unable to load sales reports.</p>
-          <p className="mt-1">{queryError}</p>
-        </div>
+      <div className="space-y-6">
+        <PageHeader
+          title="Reports & Analytics"
+          description="Filter sales, review financial performance, and export matching records"
+        />
+        <ErrorState title="Unable to load sales reports" description={queryError} />
       </div>
     );
   }
@@ -222,15 +221,11 @@ export default async function ReportsPage() {
     }));
 
   return (
-    <div className="-m-4 min-h-full space-y-6 bg-slate-50 p-4 sm:-m-6 sm:p-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Reports & Financial Analytics
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Filter sales, review financial performance, and export matching records
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Reports & Analytics"
+        description="Filter sales, review financial performance, and export matching records"
+      />
 
       <ReportsView
         invoices={invoices}

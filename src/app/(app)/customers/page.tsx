@@ -1,9 +1,10 @@
 import { requireBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/ui/states";
 import CustomerTable from "./customer-table";
 
 export const metadata = {
-  title: "Customers Directory | Qelanto Business OS",
+  title: "Customers | QELANTO",
 };
 
 export default async function CustomersPage() {
@@ -20,20 +21,17 @@ export default async function CustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Customer Management
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Client profiles, order history, and WhatsApp invoicing consents
-        </p>
-      </div>
+      <PageHeader
+        title="Customers"
+        description="Manage customer profiles, purchase history, and WhatsApp receipt consent"
+      />
 
       <CustomerTable
         initialCustomers={customers || []}
         businessName={context.business.name}
+        currency={context.business.currency}
+        timezone={context.business.timezone}
       />
     </div>
   );
 }
-
