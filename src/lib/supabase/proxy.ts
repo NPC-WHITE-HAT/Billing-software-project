@@ -44,15 +44,24 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password");
 
-  const isProtectedRoute =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/billing") ||
-    pathname.startsWith("/products") ||
-    pathname.startsWith("/customers") ||
-    pathname.startsWith("/inventory") ||
-    pathname.startsWith("/reports") ||
-    pathname.startsWith("/settings") ||
-    pathname.startsWith("/onboarding");
+  const PROTECTED_PREFIXES = [
+    "/dashboard",
+    "/billing",
+    "/products",
+    "/customers",
+    "/inventory",
+    "/purchases",
+    "/suppliers",
+    "/expenses",
+    "/reports",
+    "/settings",
+    "/onboarding",
+    "/invoices",
+  ];
+
+  const isProtectedRoute = PROTECTED_PREFIXES.some((prefix) =>
+    pathname.startsWith(prefix)
+  );
 
   if (!user && isProtectedRoute) {
     const redirectUrl = request.nextUrl.clone();

@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { revalidateOnboardingPaths } from "@/lib/revalidation";
 import {
   BUSINESS_CATEGORY_REGISTRY,
   DEFAULT_BUSINESS_CURRENCY,
@@ -166,10 +166,7 @@ export async function createBusinessOnboarding(input: OnboardingInput) {
     };
   }
 
-  revalidatePath("/dashboard");
-  revalidatePath("/billing");
-  revalidatePath("/products");
-  revalidatePath("/onboarding");
+  revalidateOnboardingPaths();
 
   return {
     success: true,

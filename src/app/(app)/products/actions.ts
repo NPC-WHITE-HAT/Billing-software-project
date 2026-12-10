@@ -2,13 +2,28 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateCatalogPaths } from "@/lib/revalidation";
 import {
   MAX_IMPORT_ROWS,
   bulkProductRowSchema,
   validateAndDeduplicateRows,
   type BulkImportSummary,
 } from "@/lib/import/schemas";
+
+async function assertCategoryBelongsToBusiness(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  businessId: string,
+  categoryId: string
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("id", categoryId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  return !error && Boolean(data?.id);
+}
 
 export interface ProductFormData {
   name: string;
@@ -47,6 +62,18 @@ export async function createProduct(data: ProductFormData) {
   const purchasePrice = Number(data.purchasePrice || 0);
   const stockQuantity = Math.floor(Number(data.stockQuantity || 0));
   const lowStockThreshold = Math.floor(Number(data.lowStockThreshold ?? 5));
+
+  // Validate category ownership before inserting
+  if (data.categoryId) {
+    const validCategory = await assertCategoryBelongsToBusiness(
+      supabase,
+      businessId,
+      data.categoryId
+    );
+    if (!validCategory) {
+      return { error: "Selected category does not belong to this business." };
+    }
+  }
 
   // Check SKU uniqueness in this business
   const { data: existingSku } = await supabase
@@ -95,10 +122,7 @@ export async function createProduct(data: ProductFormData) {
     });
   }
 
-  revalidatePath("/products");
-  revalidatePath("/dashboard");
-  revalidatePath("/inventory");
-  revalidatePath("/billing");
+  revalidateCatalogPaths();
 
   return { success: true, product };
 }
@@ -120,6 +144,18 @@ export async function updateProduct(id: string, data: ProductFormData) {
   const sku = (data.sku || "").trim().toUpperCase();
   if (!sku) {
     return { error: "Product SKU is required." };
+  }
+
+  // Validate category ownership before updating
+  if (data.categoryId) {
+    const validCategory = await assertCategoryBelongsToBusiness(
+      supabase,
+      businessId,
+      data.categoryId
+    );
+    if (!validCategory) {
+      return { error: "Selected category does not belong to this business." };
+    }
   }
 
   // Check SKU conflict with another product
@@ -187,10 +223,7 @@ export async function updateProduct(id: string, data: ProductFormData) {
     });
   }
 
-  revalidatePath("/products");
-  revalidatePath("/dashboard");
-  revalidatePath("/inventory");
-  revalidatePath("/billing");
+  revalidateCatalogPaths();
 
   return { success: true };
 }
@@ -214,44 +247,9 @@ export async function archiveProduct(id: string) {
     return { error: error.message };
   }
 
-  revalidatePath("/products");
-  revalidatePath("/dashboard");
-  revalidatePath("/inventory");
-  revalidatePath("/billing");
+  revalidateCatalogPaths();
 
   return { success: true };
-}
-
-export async function createCategory(name: string, description?: string) {
-  const context = await getCurrentBusinessContext();
-  if (!context) {
-    return { error: "Unauthorized." };
-  }
-
-  const supabase = await createClient();
-  const businessId = context.business.id;
-
-  const trimmed = name.trim();
-  if (!trimmed) {
-    return { error: "Category name is required." };
-  }
-
-  const { data, error } = await supabase
-    .from("categories")
-    .insert({
-      business_id: businessId,
-      name: trimmed,
-      description: description?.trim() || null,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath("/products");
-  return { success: true, category: data };
 }
 
 export interface ProductImportMeta {
@@ -509,10 +507,7 @@ export async function bulkImportProducts(
     await supabase.from("inventory_movements").insert(movementsToInsert);
   }
 
-  revalidatePath("/products");
-  revalidatePath("/dashboard");
-  revalidatePath("/inventory");
-  revalidatePath("/billing");
+  revalidateCatalogPaths();
 
   return {
     success: true,

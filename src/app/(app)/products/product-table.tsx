@@ -1,13 +1,20 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
-import ProductDialog, { CategoryOption, ProductItem } from "./product-dialog";
+import ProductDialog, { type ProductItem } from "./product-dialog";
+import CategoryManagerDialog from "./category-manager-dialog";
 import {
   archiveProduct,
   bulkImportProducts,
   type ProductImportMeta,
 } from "./actions";
+import {
+  getBusinessCategories,
+  type CategoryRecord,
+} from "./category-actions";
 import ExcelImportModal from "@/components/import/excel-import-modal";
 import { parseProductSpreadsheet } from "@/lib/import/spreadsheet";
 import type { BulkProductInput } from "@/lib/import/schemas";
@@ -24,6 +31,9 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   ArrowUpDown,
+  Tags,
+  BarChart3,
+  ReceiptText,
 } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
@@ -52,10 +62,14 @@ interface ProductRow extends ProductItem {
 
 interface Props {
   initialProducts: ProductRow[];
-  categories: CategoryOption[];
+  categories: CategoryRecord[];
   businessName: string;
   currency?: string;
   categorySlug?: BusinessCategorySlug;
+  canManageCategories?: boolean;
+  initialSearch?: string;
+  initialAction?: string;
+  initialCategoryId?: string;
 }
 
 type SortKey = "name" | "price_asc" | "price_desc" | "stock_asc";
@@ -68,19 +82,33 @@ export default function ProductTable({
   businessName,
   currency = "INR",
   categorySlug,
+  canManageCategories = true,
+  initialSearch = "",
+  initialAction,
+  initialCategoryId,
 }: Props) {
+  const router = useRouter();
   const { toast } = useToast();
   const categoryDef = resolveBusinessCategory({ categorySlug });
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [selectedCategory, setSelectedCategory] = useState(() =>
+    initialCategoryId && categories.some((c) => c.id === initialCategoryId)
+      ? initialCategoryId
+      : "all"
+  );
   const [stockFilter, setStockFilter] = useState("all");
   const [sortBy, setSortBy] = useState<SortKey>("name");
   const [page, setPage] = useState(1);
 
   const [categoriesList, setCategoriesList] =
-    useState<CategoryOption[]>(categories);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+    useState<CategoryRecord[]>(categories);
+  const [isDialogOpen, setIsDialogOpen] = useState(
+    () => initialAction === "new"
+  );
+  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(
+    () => initialAction === "categories"
+  );
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<ProductItem | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<{
@@ -163,6 +191,18 @@ export default function ProductTable({
     setIsDialogOpen(true);
   }
 
+  async function handleOpenCategoryManager() {
+    setIsCategoryManagerOpen(true);
+    try {
+      const res = await getBusinessCategories();
+      if (res.categories) {
+        setCategoriesList(res.categories);
+      }
+    } catch {
+      // Keep current list on transient network issue; user can click Refresh inside dialog
+    }
+  }
+
   function handleOpenEdit(prod: ProductRow) {
     setProductToEdit({
       id: prod.id,
@@ -181,10 +221,10 @@ export default function ProductTable({
     categoryDef.defaultStarterProductCategories[0]?.name || "General";
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
           <SearchInput
             id="products-search"
             aria-label="Search products by name or SKU"
@@ -247,7 +287,14 @@ export default function ProductTable({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleOpenCategoryManager}
+            leftIcon={<Tags className="h-4 w-4 text-[var(--brand-text)]" />}
+          >
+            Categories ({categoriesList.length})
+          </Button>
           <Button
             variant="outline"
             onClick={() => setIsImportOpen(true)}
@@ -321,8 +368,14 @@ export default function ProductTable({
                         {p.category?.name || "Uncategorized"}
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-medium text-[#2563EB]">
-                      {p.sku}
+                    <TableCell className="font-mono text-xs font-medium text-[var(--brand-text)]">
+                      <Link
+                        href={`/inventory?q=${encodeURIComponent(p.sku)}`}
+                        title="View stock history in Inventory"
+                        className="hover:underline"
+                      >
+                        {p.sku}
+                      </Link>
                     </TableCell>
                     <TableCell className="text-right font-mono font-semibold tabular-nums">
                       {formatCurrency(p.selling_price, currency)}
@@ -351,6 +404,22 @@ export default function ProductTable({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <Link
+                          href={`/billing?productId=${encodeURIComponent(p.id)}`}
+                          title="Add to POS Bill"
+                          aria-label={`Bill ${p.name}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--brand-text)]"
+                        >
+                          <ReceiptText className="h-4 w-4" />
+                        </Link>
+                        <Link
+                          href={`/reports?tab=products&productId=${encodeURIComponent(p.id)}`}
+                          title="View Product Sales Report"
+                          aria-label={`Report for ${p.name}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--brand-text)]"
+                        >
+                          <BarChart3 className="h-4 w-4" />
+                        </Link>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -397,9 +466,32 @@ export default function ProductTable({
         categories={categoriesList}
         currency={currency}
         categorySlug={categorySlug}
-        onCategoryAdded={(newCat) =>
-          setCategoriesList((prev) => [...prev, newCat])
-        }
+        canManageCategories={canManageCategories}
+        onOpenCategoryManager={handleOpenCategoryManager}
+        onCategoryAdded={(newCat) => {
+          setCategoriesList((prev) => [...prev, newCat]);
+          router.refresh();
+        }}
+      />
+
+      {/* Category Management Dialog */}
+      <CategoryManagerDialog
+        isOpen={isCategoryManagerOpen}
+        onClose={() => setIsCategoryManagerOpen(false)}
+        businessName={businessName}
+        categorySlug={categorySlug}
+        categories={categoriesList}
+        canManageCategories={canManageCategories}
+        onCategoriesUpdated={(nextCategories) => {
+          setCategoriesList(nextCategories);
+          if (
+            selectedCategory !== "all" &&
+            !nextCategories.some((c) => c.id === selectedCategory)
+          ) {
+            setSelectedCategory("all");
+          }
+          router.refresh();
+        }}
       />
 
       {/* Archive Confirmation Dialog */}
@@ -458,7 +550,7 @@ export default function ProductTable({
             key: "sku",
             label: "SKU",
             render: (r) => (
-              <span className="font-mono text-[#2563EB]">{r.sku}</span>
+              <span className="font-mono text-[var(--brand-text)]">{r.sku}</span>
             ),
           },
           {
@@ -494,9 +586,19 @@ export default function ProductTable({
               const existingIds = new Set(prev.map((c) => c.id));
               return [
                 ...prev,
-                ...created.filter((c) => !existingIds.has(c.id)),
+                ...created
+                  .filter((c) => !existingIds.has(c.id))
+                  .map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    description: null,
+                    is_default: false,
+                    sort_order: 100,
+                    product_count: 0,
+                  })),
               ];
             });
+            router.refresh();
           }
         }}
       />

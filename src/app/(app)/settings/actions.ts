@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateSettingsPaths } from "@/lib/revalidation";
 
 export interface SettingsUpdateInput {
   businessName: string;
@@ -72,9 +72,7 @@ export async function updateStoreSettings(input: SettingsUpdateInput) {
     return { error: setErr.message };
   }
 
-  revalidatePath("/settings");
-  revalidatePath("/dashboard");
-  revalidatePath("/billing");
+  revalidateSettingsPaths();
 
   return { success: true };
 }

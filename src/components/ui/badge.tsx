@@ -13,7 +13,7 @@ const variantClasses: Record<BadgeVariant, string> = {
   neutral:
     "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--slate-secondary)]",
   brand:
-    "border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    "border-[#7C3AED]/25 bg-[var(--brand-subtle)] text-[var(--brand-text)]",
   success:
     "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   warning:

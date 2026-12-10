@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme/theme-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, type InputProps } from "@/components/ui/input";
@@ -21,7 +21,15 @@ export function AuthShell({
 
   return (
     <main className="public-auth relative flex min-h-screen flex-col items-center justify-center bg-[var(--background)] p-4 text-[var(--foreground)] sm:p-6">
-      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+      <div className="absolute left-4 right-4 top-4 flex items-center justify-between sm:left-6 sm:right-6 sm:top-6">
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Home</span>
+        </Link>
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -36,7 +44,7 @@ export function AuthShell({
         </button>
       </div>
 
-      <div className="w-full max-w-md space-y-6">
+      <div className="mt-12 w-full max-w-md space-y-6">
         <div className="text-center">
           <Link
             href="/"
@@ -51,7 +59,7 @@ export function AuthShell({
               priority
             />
           </Link>
-          <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">
+          <p className="text-xs font-bold uppercase tracking-widest text-[var(--brand-text)]">
             QELANTO Business OS
           </p>
           <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--foreground)]">
@@ -65,6 +73,11 @@ export function AuthShell({
         <Card>
           <CardContent className="p-6 sm:p-7">{children}</CardContent>
         </Card>
+
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-[var(--slate-secondary)]">
+          <Lock className="h-3 w-3 text-[#16A34A]" />
+          <span>Multi-tenant Row-Level Security &bull; Isolated Workspace</span>
+        </div>
       </div>
     </main>
   );

@@ -111,7 +111,7 @@ export function DialogFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)]/50 px-5 py-3.5",
+        "flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)]/50 px-5 py-3.5",
         className
       )}
       {...props}

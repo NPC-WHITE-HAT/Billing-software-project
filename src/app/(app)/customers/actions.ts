@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateCustomerPaths } from "@/lib/revalidation";
 import {
   MAX_IMPORT_ROWS,
   bulkCustomerRowSchema,
@@ -65,8 +65,7 @@ export async function createCustomer(data: CustomerFormData) {
     return { error: error?.message || "Failed to create customer." };
   }
 
-  revalidatePath("/customers");
-  revalidatePath("/billing");
+  revalidateCustomerPaths();
   return { success: true, customer };
 }
 
@@ -118,8 +117,7 @@ export async function updateCustomer(id: string, data: CustomerFormData) {
     return { error: error.message };
   }
 
-  revalidatePath("/customers");
-  revalidatePath("/billing");
+  revalidateCustomerPaths();
   return { success: true };
 }
 
@@ -284,9 +282,7 @@ export async function bulkImportCustomers(
     updatedCount++;
   }
 
-  revalidatePath("/customers");
-  revalidatePath("/billing");
-  revalidatePath("/dashboard");
+  revalidateCustomerPaths();
 
   return {
     success: true,

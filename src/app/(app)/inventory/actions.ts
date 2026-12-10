@@ -2,7 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import {
+  revalidateInventoryPolicyPaths,
+  revalidateInventoryStockPaths,
+} from "@/lib/revalidation";
 
 export interface StockAdjustmentInput {
   productId: string;
@@ -77,10 +80,7 @@ export async function adjustStock(input: StockAdjustmentInput) {
     console.error("Warning: Could not record inventory movement:", moveErr);
   }
 
-  revalidatePath("/inventory");
-  revalidatePath("/products");
-  revalidatePath("/dashboard");
-  revalidatePath("/billing");
+  revalidateInventoryStockPaths();
 
   return { success: true, newStock };
 }
@@ -110,9 +110,7 @@ export async function updateNegativeStockSetting(allow: boolean) {
     return { error: error.message };
   }
 
-  revalidatePath("/inventory");
-  revalidatePath("/settings");
-  revalidatePath("/billing");
+  revalidateInventoryPolicyPaths();
 
   return { success: true };
 }

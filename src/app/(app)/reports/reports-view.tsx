@@ -1,17 +1,39 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
 import {
   Banknote,
   Calendar,
   CreditCard,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   Package,
+  Printer,
   QrCode,
+  ShoppingBag,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  RevenueBarChart,
+  Select,
+  StatCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui";
 
 export interface InvoiceReportItem {
   id: string;
@@ -67,19 +89,51 @@ export interface StockReportItem {
   low_stock_threshold: number;
 }
 
+export interface PurchaseReportItem {
+  id: string;
+  purchase_number: string;
+  purchase_date: string;
+  supplier_name: string;
+  grand_total: number;
+  amount_paid: number;
+  payment_status: string;
+  status: string;
+}
+
+export interface ExpenseReportItem {
+  id: string;
+  category: string;
+  amount: number;
+  expense_date: string;
+  payment_method: string;
+  description: string | null;
+  reference: string | null;
+}
+
 interface Props {
   invoices: InvoiceReportItem[];
   invoiceItems: InvoiceReportLineItem[];
   payments: PaymentReportItem[];
+  purchases?: PurchaseReportItem[];
+  expenses?: ExpenseReportItem[];
   customers: CustomerOption[];
   products: ProductOption[];
   stockReport: StockReportItem[];
   currency: string;
   timezone: string;
+  initialTab?: string;
+  initialCustomerId?: string;
+  initialProductId?: string;
 }
 
 type DatePreset = "all" | "today" | "yesterday" | "last7" | "last30" | "custom";
-type ActiveTab = "sales" | "payments" | "products" | "stock";
+type ActiveTab =
+  | "sales"
+  | "payments"
+  | "products"
+  | "stock"
+  | "purchases"
+  | "expenses";
 type ExportType = "invoices" | "products" | "customers" | "complete";
 
 interface Filters {
@@ -138,9 +192,6 @@ const MONTHS = [
   "November",
   "December",
 ];
-
-const inputClass =
-  "mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] outline-none transition focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20";
 
 function dateKey(value: string | Date, timezone: string): string {
   const date = value instanceof Date ? value : new Date(value);
@@ -276,18 +327,48 @@ function downloadCsv(
   URL.revokeObjectURL(url);
 }
 
+const VALID_TABS: ActiveTab[] = [
+  "sales",
+  "payments",
+  "products",
+  "stock",
+  "purchases",
+  "expenses",
+];
+
+function resolveInitialTab(value?: string): ActiveTab {
+  if (value && VALID_TABS.includes(value as ActiveTab)) {
+    return value as ActiveTab;
+  }
+  return "sales";
+}
+
 export default function ReportsView({
   invoices,
   invoiceItems,
   payments,
+  purchases = [],
+  expenses = [],
   customers,
   products,
   stockReport,
+  currency,
   timezone,
+  initialTab,
+  initialCustomerId,
+  initialProductId,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("sales");
-  const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
-  const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS);
+  const money = (value: number) => formatCurrency(value, currency);
+  const seededFilters: Filters = {
+    ...EMPTY_FILTERS,
+    customerId: initialCustomerId || "",
+    productId: initialProductId || "",
+  };
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    resolveInitialTab(initialTab)
+  );
+  const [draft, setDraft] = useState<Filters>(seededFilters);
+  const [applied, setApplied] = useState<Filters>(seededFilters);
   const [filterError, setFilterError] = useState("");
   const [exportType, setExportType] = useState<ExportType>("complete");
 
@@ -374,6 +455,75 @@ export default function ReportsView({
     (total, item) => total + item.quantity,
     0
   );
+
+  const filteredPurchases = useMemo(() => {
+    return purchases.filter((p) => {
+      const key = (p.purchase_date || "").slice(0, 10);
+      const month = key.slice(5, 7);
+      const year = key.slice(0, 4);
+      if (dateBounds.start && key < dateBounds.start) return false;
+      if (dateBounds.end && key > dateBounds.end) return false;
+      if (applied.month && month !== applied.month.padStart(2, "0")) return false;
+      if (applied.year && year !== applied.year) return false;
+      return true;
+    });
+  }, [applied.month, applied.year, dateBounds.end, dateBounds.start, purchases]);
+
+  const receivedPurchases = useMemo(
+    () => filteredPurchases.filter((p) => p.status === "received"),
+    [filteredPurchases]
+  );
+  const totalPurchasesAmount = useMemo(
+    () => receivedPurchases.reduce((sum, p) => sum + p.grand_total, 0),
+    [receivedPurchases]
+  );
+  const totalPurchasesPaid = useMemo(
+    () => receivedPurchases.reduce((sum, p) => sum + p.amount_paid, 0),
+    [receivedPurchases]
+  );
+  const totalPurchasesPayable = useMemo(
+    () =>
+      receivedPurchases.reduce(
+        (sum, p) => sum + Math.max(p.grand_total - p.amount_paid, 0),
+        0
+      ),
+    [receivedPurchases]
+  );
+
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter((e) => {
+      const key = (e.expense_date || "").slice(0, 10);
+      const month = key.slice(5, 7);
+      const year = key.slice(0, 4);
+      if (dateBounds.start && key < dateBounds.start) return false;
+      if (dateBounds.end && key > dateBounds.end) return false;
+      if (applied.month && month !== applied.month.padStart(2, "0")) return false;
+      if (applied.year && year !== applied.year) return false;
+      return true;
+    });
+  }, [applied.month, applied.year, dateBounds.end, dateBounds.start, expenses]);
+
+  const totalExpensesAmount = useMemo(
+    () => filteredExpenses.reduce((sum, e) => sum + e.amount, 0),
+    [filteredExpenses]
+  );
+
+  const expenseCategoriesSummary = useMemo(() => {
+    const groups = new Map<string, { count: number; amount: number }>();
+    for (const exp of filteredExpenses) {
+      const prev = groups.get(exp.category) || { count: 0, amount: 0 };
+      groups.set(exp.category, {
+        count: prev.count + 1,
+        amount: prev.amount + exp.amount,
+      });
+    }
+    return Array.from(groups.entries())
+      .map(([category, stats]) => ({ category, ...stats }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [filteredExpenses]);
+
+  const netCashflow =
+    totalRevenue - totalPurchasesAmount - totalExpensesAmount;
 
   const productSales = useMemo(() => {
     const groups = new Map<string, SalesGroup>();
@@ -756,596 +906,989 @@ export default function ReportsView({
     { id: "payments", label: "Payment Methods" },
     { id: "products", label: "Best-Sellers" },
     { id: "stock", label: "Stock Valuation" },
+    { id: "purchases", label: "Purchases & Payables" },
+    { id: "expenses", label: "Expenses & Cashflow" },
   ];
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5">
-          <h2 className="text-base font-semibold text-slate-900">Advanced Filters</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Combine date, customer, product, and invoice-value criteria.
-          </p>
-        </div>
+    <div className="min-w-0 space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Advanced Filters</CardTitle>
+          <CardDescription>
+            Combine date, customer, product, and invoice-value criteria across sales, purchases, and expenses.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={applyFilters} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div>
+                <Label htmlFor="reports-date-preset">Date range</Label>
+                <Select
+                  id="reports-date-preset"
+                  name="datePreset"
+                  value={draft.datePreset}
+                  onChange={(event) =>
+                    updateDraft("datePreset", event.target.value as DatePreset)
+                  }
+                >
+                  <option value="all">All dates</option>
+                  <option value="today">Today</option>
+                  <option value="yesterday">Yesterday</option>
+                  <option value="last7">Last 7 days</option>
+                  <option value="last30">Last 30 days</option>
+                  <option value="custom">Custom date range</option>
+                </Select>
+              </div>
 
-        <form onSubmit={applyFilters} className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <label htmlFor="reports-date-preset" className="text-xs font-semibold text-slate-700">
-              Date range
-              <select
-                id="reports-date-preset"
-                name="datePreset"
-                className={inputClass}
-                value={draft.datePreset}
-                onChange={(event) =>
-                  updateDraft("datePreset", event.target.value as DatePreset)
-                }
-              >
-                <option value="all">All dates</option>
-                <option value="today">Today</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="last7">Last 7 days</option>
-                <option value="last30">Last 30 days</option>
-                <option value="custom">Custom date range</option>
-              </select>
-            </label>
+              <div>
+                <Label htmlFor="reports-month">Month</Label>
+                <Select
+                  id="reports-month"
+                  name="month"
+                  value={draft.month}
+                  onChange={(event) => updateDraft("month", event.target.value)}
+                >
+                  <option value="">All months</option>
+                  {MONTHS.map((month, index) => (
+                    <option key={month} value={String(index + 1)}>
+                      {month}
+                    </option>
+                  ))}
+                </Select>
+              </div>
 
-            <label htmlFor="reports-month" className="text-xs font-semibold text-slate-700">
-              Month
-              <select
-                id="reports-month"
-                name="month"
-                className={inputClass}
-                value={draft.month}
-                onChange={(event) => updateDraft("month", event.target.value)}
-              >
-                <option value="">All months</option>
-                {MONTHS.map((month, index) => (
-                  <option key={month} value={String(index + 1)}>
-                    {month}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div>
+                <Label htmlFor="reports-year">Year</Label>
+                <Select
+                  id="reports-year"
+                  name="year"
+                  value={draft.year}
+                  onChange={(event) => updateDraft("year", event.target.value)}
+                >
+                  <option value="">All years</option>
+                  {yearOptions.map((year) => (
+                    <option key={year} value={String(year)}>
+                      {year}
+                    </option>
+                  ))}
+                </Select>
+              </div>
 
-            <label htmlFor="reports-year" className="text-xs font-semibold text-slate-700">
-              Year
-              <select
-                id="reports-year"
-                name="year"
-                className={inputClass}
-                value={draft.year}
-                onChange={(event) => updateDraft("year", event.target.value)}
-              >
-                <option value="">All years</option>
-                {yearOptions.map((year) => (
-                  <option key={year} value={String(year)}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div>
+                <Label htmlFor="reports-min-amount">Invoice total range</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    id="reports-min-amount"
+                    name="minimumAmount"
+                    aria-label="Minimum invoice amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Min"
+                    className="font-mono tabular-nums"
+                    value={draft.minimum}
+                    onChange={(event) => updateDraft("minimum", event.target.value)}
+                  />
+                  <Input
+                    id="reports-max-amount"
+                    name="maximumAmount"
+                    aria-label="Maximum invoice amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="Max"
+                    className="font-mono tabular-nums"
+                    value={draft.maximum}
+                    onChange={(event) => updateDraft("maximum", event.target.value)}
+                  />
+                </div>
+              </div>
 
-            <div className="text-xs font-semibold text-slate-700">
-              Invoice total range
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
-                <input
-                  id="reports-min-amount"
-                  name="minimumAmount"
-                  aria-label="Minimum invoice amount"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="Min"
-                  value={draft.minimum}
-                  onChange={(event) => updateDraft("minimum", event.target.value)}
+              {draft.datePreset === "custom" && (
+                <>
+                  <div>
+                    <Label htmlFor="reports-from-date">From date</Label>
+                    <Input
+                      id="reports-from-date"
+                      name="fromDate"
+                      type="date"
+                      value={draft.fromDate}
+                      onChange={(event) => updateDraft("fromDate", event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="reports-to-date">To date</Label>
+                    <Input
+                      id="reports-to-date"
+                      name="toDate"
+                      type="date"
+                      value={draft.toDate}
+                      onChange={(event) => updateDraft("toDate", event.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reports-customer-select" className="mb-0">
+                  Customer
+                </Label>
+                <Input
+                  id="reports-customer-search"
+                  name="customerSearch"
+                  aria-label="Search customer by name or phone"
+                  type="search"
+                  placeholder="Search name or phone"
+                  value={draft.customerSearch}
+                  onChange={(event) =>
+                    updateDraft("customerSearch", event.target.value)
+                  }
                 />
-                <input
-                  id="reports-max-amount"
-                  name="maximumAmount"
-                  aria-label="Maximum invoice amount"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="Max"
-                  value={draft.maximum}
-                  onChange={(event) => updateDraft("maximum", event.target.value)}
+                <Select
+                  id="reports-customer-select"
+                  name="customerId"
+                  aria-label="Select customer"
+                  value={draft.customerId}
+                  onChange={(event) => updateDraft("customerId", event.target.value)}
+                >
+                  <option value="">All customers</option>
+                  {visibleCustomers.map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.name}
+                      {customer.phone ? ` - ${customer.phone}` : ""}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reports-product-select" className="mb-0">
+                  Product
+                </Label>
+                <Input
+                  id="reports-product-search"
+                  name="productSearch"
+                  aria-label="Search product name or SKU"
+                  type="search"
+                  placeholder="Search product name or SKU"
+                  value={draft.productSearch}
+                  onChange={(event) => updateDraft("productSearch", event.target.value)}
                 />
+                <Select
+                  id="reports-product-select"
+                  name="productId"
+                  aria-label="Select product"
+                  value={draft.productId}
+                  onChange={(event) => updateDraft("productId", event.target.value)}
+                >
+                  <option value="">All products</option>
+                  {visibleProducts.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} - {product.sku}
+                    </option>
+                  ))}
+                </Select>
               </div>
             </div>
 
-            {draft.datePreset === "custom" && (
-              <>
-                <label htmlFor="reports-from-date" className="text-xs font-semibold text-slate-700">
-                  From date
-                  <input
-                    id="reports-from-date"
-                    name="fromDate"
-                    className={inputClass}
-                    type="date"
-                    value={draft.fromDate}
-                    onChange={(event) => updateDraft("fromDate", event.target.value)}
-                  />
-                </label>
-                <label htmlFor="reports-to-date" className="text-xs font-semibold text-slate-700">
-                  To date
-                  <input
-                    id="reports-to-date"
-                    name="toDate"
-                    className={inputClass}
-                    type="date"
-                    value={draft.toDate}
-                    onChange={(event) => updateDraft("toDate", event.target.value)}
-                  />
-                </label>
-              </>
+            {filterError && (
+              <p role="alert" className="text-xs font-medium text-[#DC2626]">
+                {filterError}
+              </p>
             )}
 
-            <div className="text-xs font-semibold text-slate-700">
-              Customer
-              <input
-                id="reports-customer-search"
-                name="customerSearch"
-                aria-label="Search customer by name or phone"
-                className={inputClass}
-                type="search"
-                placeholder="Search name or phone"
-                value={draft.customerSearch}
-                onChange={(event) =>
-                  updateDraft("customerSearch", event.target.value)
-                }
-              />
-              <select
-                id="reports-customer-select"
-                name="customerId"
-                aria-label="Select customer"
-                className={inputClass}
-                value={draft.customerId}
-                onChange={(event) => updateDraft("customerId", event.target.value)}
-              >
-                <option value="">All customers</option>
-                {visibleCustomers.map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.name}
-                    {customer.phone ? ` - ${customer.phone}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="text-xs font-semibold text-slate-700">
-              Product
-              <input
-                id="reports-product-search"
-                name="productSearch"
-                aria-label="Search product name or SKU"
-                className={inputClass}
-                type="search"
-                placeholder="Search product name or SKU"
-                value={draft.productSearch}
-                onChange={(event) => updateDraft("productSearch", event.target.value)}
-              />
-              <select
-                id="reports-product-select"
-                name="productId"
-                aria-label="Select product"
-                className={inputClass}
-                value={draft.productId}
-                onChange={(event) => updateDraft("productId", event.target.value)}
-              >
-                <option value="">All products</option>
-                {visibleProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} - {product.sku}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {filterError && (
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {filterError}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-slate-700">
-                {filteredInvoices.length} matching invoice
-                {filteredInvoices.length === 1 ? "" : "s"}
-              </span>
-              {activeFilters.map((filter) => (
-                <span
-                  key={filter}
-                  className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"
-                >
-                  {filter}
+            <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium text-[var(--foreground)]">
+                  {filteredInvoices.length} matching invoice
+                  {filteredInvoices.length === 1 ? "" : "s"}
                 </span>
-              ))}
+                {activeFilters.map((filter) => (
+                  <Badge key={filter} variant="brand">
+                    {filter}
+                  </Badge>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  Clear Filters
+                </Button>
+                <Button type="submit" variant="primary" size="sm">
+                  Apply Filters
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                Clear Filters
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-              >
-                Apply Filters
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
+          </form>
+        </CardContent>
+      </Card>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex w-full flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1 sm:w-fit">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                activeTab === tab.id
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-              }`}
+      <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as ActiveTab)}
+          className="min-w-0 max-w-full space-y-0"
+        >
+          <TabsList className="w-full max-w-full sm:w-fit">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="w-full sm:w-56">
+            <Select
+              id="reports-export-type"
+              name="exportType"
+              aria-label="Filtered report export type"
+              value={exportType}
+              onChange={(event) => setExportType(event.target.value as ExportType)}
             >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select
-            id="reports-export-type"
-            name="exportType"
-            aria-label="Filtered report export type"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
-            value={exportType}
-            onChange={(event) => setExportType(event.target.value as ExportType)}
-          >
-            <option value="complete">Complete filtered report</option>
-            <option value="invoices">Filtered invoices</option>
-            <option value="products">Filtered product sales</option>
-            <option value="customers">Filtered customer sales</option>
-          </select>
-          <button
-            type="button"
+              <option value="complete">Complete filtered report</option>
+              <option value="invoices">Filtered invoices</option>
+              <option value="products">Filtered product sales</option>
+              <option value="customers">Filtered customer sales</option>
+            </Select>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
             onClick={exportFilteredData}
             disabled={!filteredInvoices.length}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            leftIcon={<Download className="h-4 w-4" />}
           >
-            <Download className="h-4 w-4" />
             Export Filtered Report
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
+        <StatCard
           label="Total Sales Revenue"
-          value={formatCurrency(totalRevenue)}
+          value={money(totalRevenue)}
           detail={`${filteredInvoices.length} matching invoices`}
           icon={<TrendingUp className="h-4 w-4" />}
-          color="emerald"
+          tone="success"
         />
-        <MetricCard
+        <StatCard
           label="Average Invoice Value"
-          value={formatCurrency(averageInvoice)}
+          value={money(averageInvoice)}
           detail="Revenue divided by matching invoices"
           icon={<FileSpreadsheet className="h-4 w-4" />}
-          color="blue"
+          tone="brand"
         />
-        <MetricCard
+        <StatCard
           label="Total Units Sold"
           value={totalUnits.toLocaleString()}
           detail={`${filteredItems.length} matching product lines`}
           icon={<Package className="h-4 w-4" />}
-          color="purple"
+          tone="neutral"
         />
-        <MetricCard
-          label="Matching Invoices"
-          value={filteredInvoices.length.toLocaleString()}
-          detail="Based on all active filters"
+        <StatCard
+          label="Net Operating Cashflow"
+          value={money(netCashflow)}
+          detail={`Purchases ${money(totalPurchasesAmount)} • Expenses ${money(totalExpensesAmount)}`}
           icon={<Calendar className="h-4 w-4" />}
-          color="amber"
+          tone={netCashflow >= 0 ? "success" : "warning"}
         />
       </div>
 
       {activeTab === "sales" && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {breakdown.granularity === "daily"
+                  ? "Daily Revenue Trend"
+                  : breakdown.granularity === "monthly"
+                    ? "Monthly Revenue Trend"
+                    : "Yearly Revenue Trend"}
+              </CardTitle>
+              <CardDescription>
+                Visual distribution across the most recent filtered periods
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RevenueBarChart
+                data={breakdown.rows
+                  .slice(0, 12)
+                  .reverse()
+                  .map((r) => ({
+                    key: r.key,
+                    label:
+                      breakdown.granularity === "daily"
+                        ? r.key.slice(5)
+                        : r.key,
+                    value: r.revenue,
+                    sublabel: `${r.count} inv`,
+                  }))}
+                currency={currency}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Matching Invoices Register</CardTitle>
+                <CardDescription>
+                  Showing up to 50 recent matching invoices. Click any invoice to view, print, or manage its public share link.
+                </CardDescription>
+              </div>
+              <Link
+                href="/billing"
+                className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--brand-text)] hover:underline"
+              >
+                New Bill in POS <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </CardHeader>
+            <CardContent>
+              <ReportTable
+                headers={["Invoice #", "Customer", "Date", "Payment", "Status", "Total", "Action"]}
+                emptyMessage="No invoices match the selected filters."
+              >
+                {filteredInvoices.slice(0, 50).map((invoice) => (
+                  <tr
+                    key={invoice.id}
+                    className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                  >
+                    <td className="py-3 font-mono font-semibold text-[var(--brand-text)]">
+                      <Link
+                        href={`/invoices/${invoice.id}/print`}
+                        className="hover:underline"
+                      >
+                        {invoice.invoice_number}
+                      </Link>
+                    </td>
+                    <td className="py-3 text-[var(--foreground)]">
+                      <Link
+                        href={`/customers?q=${encodeURIComponent(
+                          invoice.customer_phone || invoice.customer_name
+                        )}`}
+                        className="font-medium hover:text-[var(--brand-text)] hover:underline"
+                      >
+                        {invoice.customer_name}
+                      </Link>
+                      {invoice.customer_phone && (
+                        <div className="font-mono text-[11px] text-[var(--slate-secondary)]">
+                          {invoice.customer_phone}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 text-right text-xs text-[var(--slate-secondary)]">
+                      {formatInvoiceDate(invoice.created_at, timezone)}
+                    </td>
+                    <td className="py-3 text-right font-mono text-xs uppercase text-[var(--slate-secondary)]">
+                      {invoice.payment_method}
+                    </td>
+                    <td className="py-3 text-right">
+                      <Badge
+                        variant={
+                          invoice.payment_status === "paid"
+                            ? "success"
+                            : invoice.payment_status === "partial"
+                              ? "warning"
+                              : "neutral"
+                        }
+                        className="capitalize"
+                      >
+                        {invoice.payment_status}
+                      </Badge>
+                    </td>
+                    <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                      {money(invoice.grand_total)}
+                    </td>
+                    <td className="py-3 text-right">
+                      <Link
+                        href={`/invoices/${invoice.id}/print`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </ReportTable>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>
                 {breakdown.granularity === "daily"
                   ? "Daily Sales Breakdown"
                   : breakdown.granularity === "monthly"
-                  ? "Monthly Sales Breakdown"
-                  : "Yearly Sales Breakdown"}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
+                    ? "Monthly Sales Breakdown"
+                    : "Yearly Sales Breakdown"}
+              </CardTitle>
+              <CardDescription>
                 Sales cadence based on the filtered date span.
-              </p>
-            </div>
-            <ReportTable
-              headers={["Period", "Invoices", "Revenue", "Average Invoice"]}
-              emptyMessage="No sales match the selected filters."
-            >
-              {breakdown.rows.map((row) => (
-                <tr key={row.key} className="text-sm">
-                  <td className="py-3 font-medium text-slate-800">
-                    {breakdown.granularity === "daily"
-                      ? formatDateKey(row.key)
-                      : breakdown.granularity === "monthly"
-                      ? new Date(`${row.key}-01T00:00:00`).toLocaleDateString(
-                          undefined,
-                          { month: "long", year: "numeric" }
-                        )
-                      : row.key}
-                  </td>
-                  <td className="py-3 text-center text-slate-600">{row.count}</td>
-                  <td className="py-3 text-right font-semibold text-slate-900">
-                    {formatCurrency(row.revenue)}
-                  </td>
-                  <td className="py-3 text-right text-slate-600">
-                    {formatCurrency(row.revenue / row.count)}
-                  </td>
-                </tr>
-              ))}
-            </ReportTable>
-          </section>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ReportTable
+                headers={["Period", "Invoices", "Revenue", "Average Invoice"]}
+                emptyMessage="No sales match the selected filters."
+              >
+                {breakdown.rows.map((row) => (
+                  <tr
+                    key={row.key}
+                    className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                  >
+                    <td className="py-3 font-medium text-[var(--foreground)]">
+                      {breakdown.granularity === "daily"
+                        ? formatDateKey(row.key)
+                        : breakdown.granularity === "monthly"
+                          ? new Date(`${row.key}-01T00:00:00`).toLocaleDateString(
+                              undefined,
+                              { month: "long", year: "numeric" }
+                            )
+                          : row.key}
+                    </td>
+                    <td className="py-3 text-center font-mono text-[var(--slate-secondary)] tabular-nums">
+                      {row.count}
+                    </td>
+                    <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                      {money(row.revenue)}
+                    </td>
+                    <td className="py-3 text-right font-mono text-[var(--slate-secondary)] tabular-nums">
+                      {money(row.revenue / row.count)}
+                    </td>
+                  </tr>
+                ))}
+              </ReportTable>
+            </CardContent>
+          </Card>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div className="mb-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Customer Purchase Summary
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Invoices and total purchases in the filtered dataset.
-              </p>
-            </div>
-            <ReportTable
-              headers={["Customer", "Phone", "Invoices", "Units", "Total Purchases"]}
-              emptyMessage="No customer purchases match the selected filters."
-            >
-              {customerSales.map((customer) => (
-                <tr key={customer.id} className="text-sm">
-                  <td className="py-3 font-medium text-slate-800">
-                    {customer.name}
-                  </td>
-                  <td className="py-3 text-slate-600">{customer.phone || "-"}</td>
-                  <td className="py-3 text-center text-slate-600">
-                    {customer.invoiceIds.size}
-                  </td>
-                  <td className="py-3 text-center text-slate-600">
-                    {customer.quantity}
-                  </td>
-                  <td className="py-3 text-right font-semibold text-slate-900">
-                    {formatCurrency(customer.revenue)}
-                  </td>
-                </tr>
-              ))}
-            </ReportTable>
-          </section>
+          <Card>
+            <CardHeader className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <CardTitle>Customer Purchase Summary</CardTitle>
+                <CardDescription>
+                  Invoices and total purchases in the filtered dataset.
+                </CardDescription>
+              </div>
+              <Link
+                href="/customers"
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--brand-text)] hover:underline"
+              >
+                Manage Customers <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </CardHeader>
+            <CardContent>
+              <ReportTable
+                headers={["Customer", "Phone", "Invoices", "Units", "Total Purchases"]}
+                emptyMessage="No customer purchases match the selected filters."
+              >
+                {customerSales.map((customer) => (
+                  <tr
+                    key={customer.id}
+                    className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                  >
+                    <td className="py-3 font-medium text-[var(--foreground)]">
+                      <Link
+                        href={`/customers?q=${encodeURIComponent(
+                          customer.phone || customer.name
+                        )}`}
+                        className="hover:text-[var(--brand-text)] hover:underline"
+                      >
+                        {customer.name}
+                      </Link>
+                    </td>
+                    <td className="py-3 font-mono text-xs text-[var(--slate-secondary)]">
+                      {customer.phone || "-"}
+                    </td>
+                    <td className="py-3 text-center font-mono text-[var(--slate-secondary)] tabular-nums">
+                      {customer.invoiceIds.size}
+                    </td>
+                    <td className="py-3 text-center font-mono text-[var(--slate-secondary)] tabular-nums">
+                      {customer.quantity}
+                    </td>
+                    <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                      {money(customer.revenue)}
+                    </td>
+                  </tr>
+                ))}
+              </ReportTable>
+            </CardContent>
+          </Card>
         </div>
       )}
 
       {activeTab === "payments" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-4">
-            <h2 className="text-base font-semibold text-slate-900">
-              Payment Method Distribution
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment Method Distribution</CardTitle>
+            <CardDescription>
               Recorded payment amounts from matching invoices, grouped by method.
-            </p>
-          </div>
-          {paymentSummary.length ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {paymentSummary.map((payment) => {
-                const Icon =
-                  payment.method === "cash"
-                    ? Banknote
-                    : payment.method === "upi"
-                    ? QrCode
-                    : CreditCard;
-                return (
-                  <div
-                    key={payment.method}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-sm font-bold capitalize text-slate-800">
-                        <Icon className="h-4 w-4 text-blue-600" />
-                        {payment.method}
-                      </span>
-                      <span className="text-xs font-semibold text-blue-700">
-                        {payment.percentage.toFixed(1)}%
-                      </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {paymentSummary.length ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {paymentSummary.map((payment) => {
+                  const Icon =
+                    payment.method === "cash"
+                      ? Banknote
+                      : payment.method === "upi"
+                        ? QrCode
+                        : CreditCard;
+                  return (
+                    <div
+                      key={payment.method}
+                      className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/40 p-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-2 text-sm font-semibold capitalize text-[var(--foreground)]">
+                          <Icon className="h-4 w-4 text-[var(--brand-text)]" />
+                          {payment.method}
+                        </span>
+                        <Badge variant="brand" className="font-mono tabular-nums">
+                          {payment.percentage.toFixed(1)}%
+                        </Badge>
+                      </div>
+                      <p className="mt-3 font-mono text-xl font-bold text-[var(--foreground)] tabular-nums">
+                        {money(payment.amount)}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--slate-secondary)]">
+                        {payment.count} payments
+                      </p>
+                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
+                        <div
+                          className="h-full rounded-full bg-[#7C3AED]"
+                          style={{ width: `${payment.percentage}%` }}
+                        />
+                      </div>
                     </div>
-                    <p className="mt-3 text-xl font-bold text-slate-900">
-                      {formatCurrency(payment.amount)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {payment.count} payments
-                    </p>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
-                      <div
-                        className="h-full rounded-full bg-blue-600"
-                        style={{ width: `${payment.percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="py-8 text-center text-sm text-slate-500">
-              No payment data matches the selected filters.
-            </p>
-          )}
-        </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="py-8 text-center text-sm text-[var(--slate-secondary)]">
+                No payment data matches the selected filters.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {activeTab === "products" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-4">
-            <h2 className="text-base font-semibold text-slate-900">
-              Best-Selling Products
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Quantities and line revenue from matching invoices.
-            </p>
-          </div>
-          <ReportTable
-            headers={["Product Name", "SKU", "Units Sold", "Revenue", "Invoices"]}
-            emptyMessage="No product sales match the selected filters."
-          >
-            {productSales.map((product) => (
-              <tr key={product.id} className="text-sm">
-                <td className="py-3 font-medium text-slate-800">
-                  {product.name}
-                </td>
-                <td className="py-3 font-mono text-xs text-blue-700">
-                  {product.sku}
-                </td>
-                <td className="py-3 text-center font-semibold text-slate-800">
-                  {product.quantity}
-                </td>
-                <td className="py-3 text-right font-semibold text-slate-900">
-                  {formatCurrency(product.revenue)}
-                </td>
-                <td className="py-3 text-center text-slate-600">
-                  {product.invoiceIds.size}
-                </td>
-              </tr>
-            ))}
-          </ReportTable>
-        </section>
+        <Card>
+          <CardHeader className="flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <CardTitle>Best-Selling Products</CardTitle>
+              <CardDescription>
+                Quantities and line revenue from matching invoices.
+              </CardDescription>
+            </div>
+            <Link
+              href="/products"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--brand-text)] hover:underline"
+            >
+              Manage Catalog <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <ReportTable
+              headers={["Product Name", "SKU", "Units Sold", "Revenue", "Invoices"]}
+              emptyMessage="No product sales match the selected filters."
+            >
+              {productSales.map((product) => (
+                <tr
+                  key={product.id}
+                  className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <td className="py-3 font-medium text-[var(--foreground)]">
+                    <Link
+                      href={`/products?q=${encodeURIComponent(product.sku || product.name)}`}
+                      className="hover:text-[var(--brand-text)] hover:underline"
+                    >
+                      {product.name}
+                    </Link>
+                  </td>
+                  <td className="py-3 font-mono text-xs text-[var(--brand-text)]">
+                    <Link
+                      href={`/inventory?q=${encodeURIComponent(product.sku || product.name)}`}
+                      className="hover:underline"
+                    >
+                      {product.sku || "-"}
+                    </Link>
+                  </td>
+                  <td className="py-3 text-center font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {product.quantity}
+                  </td>
+                  <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {money(product.revenue)}
+                  </td>
+                  <td className="py-3 text-center font-mono text-[var(--slate-secondary)] tabular-nums">
+                    {product.invoiceIds.size}
+                  </td>
+                </tr>
+              ))}
+            </ReportTable>
+          </CardContent>
+        </Card>
       )}
 
       {activeTab === "stock" && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Card>
+          <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Stock Valuation & Inventory Assets
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <CardTitle>Stock Valuation &amp; Inventory Assets</CardTitle>
+              <CardDescription>
                 Current inventory is independent of historical sales filters.
-              </p>
+              </CardDescription>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                downloadCsv(
-                  `stock-valuation-${getFilenameRange()}.csv`,
-                  [
-                    "Product Name",
-                    "SKU",
-                    "Current Stock",
-                    "Selling Price",
-                    "Purchase Cost",
-                    "Inventory Value",
-                  ],
-                  stockReport.map((product) => [
-                    product.name,
-                    product.sku,
-                    product.stock_quantity,
-                    product.selling_price.toFixed(2),
-                    product.purchase_price.toFixed(2),
-                    (product.stock_quantity * product.selling_price).toFixed(2),
-                  ])
-                )
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/inventory"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                Open Inventory <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Download className="h-3.5 w-3.5 text-[var(--brand-text)]" />}
+                onClick={() =>
+                  downloadCsv(
+                    `stock-valuation-${getFilenameRange()}.csv`,
+                    [
+                      "Product Name",
+                      "SKU",
+                      "Current Stock",
+                      "Selling Price",
+                      "Purchase Cost",
+                      "Inventory Value",
+                    ],
+                    stockReport.map((product) => [
+                      product.name,
+                      product.sku,
+                      product.stock_quantity,
+                      product.selling_price.toFixed(2),
+                      product.purchase_price.toFixed(2),
+                      (product.stock_quantity * product.selling_price).toFixed(2),
+                    ])
+                  )
+                }
+              >
+                Download Stock Report
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ReportTable
+              headers={[
+                "Product Name",
+                "SKU",
+                "Stock Count",
+                "Selling Price",
+                "Purchase Cost",
+                "Retail Asset Value",
+                "Restock",
+              ]}
+              emptyMessage="No active products found."
             >
-              <Download className="h-4 w-4 text-blue-600" />
-              Download Stock Report
-            </button>
-          </div>
-          <ReportTable
-            headers={[
-              "Product Name",
-              "SKU",
-              "Stock Count",
-              "Selling Price",
-              "Purchase Cost",
-              "Retail Asset Value",
-            ]}
-            emptyMessage="No active products found."
-          >
-            {stockReport.map((product) => (
-              <tr key={product.id} className="text-sm">
-                <td className="py-3 font-medium text-slate-800">
-                  {product.name}
-                </td>
-                <td className="py-3 font-mono text-xs text-blue-700">
-                  {product.sku}
-                </td>
-                <td className="py-3 text-center text-slate-700">
-                  {product.stock_quantity}
-                </td>
-                <td className="py-3 text-right text-slate-700">
-                  {formatCurrency(product.selling_price)}
-                </td>
-                <td className="py-3 text-right text-slate-700">
-                  {formatCurrency(product.purchase_price)}
-                </td>
-                <td className="py-3 text-right font-semibold text-slate-900">
-                  {formatCurrency(product.stock_quantity * product.selling_price)}
-                </td>
-              </tr>
-            ))}
-          </ReportTable>
-        </section>
+              {stockReport.map((product) => (
+                <tr
+                  key={product.id}
+                  className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <td className="py-3 font-medium text-[var(--foreground)]">
+                    <Link
+                      href={`/products?q=${encodeURIComponent(product.sku || product.name)}`}
+                      className="hover:text-[var(--brand-text)] hover:underline"
+                    >
+                      {product.name}
+                    </Link>
+                  </td>
+                  <td className="py-3 font-mono text-xs text-[var(--brand-text)]">
+                    <Link
+                      href={`/inventory?q=${encodeURIComponent(product.sku || product.name)}`}
+                      className="hover:underline"
+                    >
+                      {product.sku || "-"}
+                    </Link>
+                  </td>
+                  <td className="py-3 text-center font-mono text-[var(--foreground)] tabular-nums">
+                    {product.stock_quantity}
+                  </td>
+                  <td className="py-3 text-right font-mono text-[var(--slate-secondary)] tabular-nums">
+                    {money(product.selling_price)}
+                  </td>
+                  <td className="py-3 text-right font-mono text-[var(--slate-secondary)] tabular-nums">
+                    {money(product.purchase_price)}
+                  </td>
+                  <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {money(product.stock_quantity * product.selling_price)}
+                  </td>
+                  <td className="py-3 text-right">
+                    <Link
+                      href={`/purchases?action=new&productId=${encodeURIComponent(product.id)}`}
+                      className="text-xs font-semibold text-[var(--brand-text)] hover:underline"
+                    >
+                      Purchase Order
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </ReportTable>
+          </CardContent>
+        </Card>
       )}
-    </div>
-  );
-}
 
-function MetricCard({
-  label,
-  value,
-  detail,
-  icon,
-  color,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: React.ReactNode;
-  color: "emerald" | "blue" | "purple" | "amber";
-}) {
-  const iconClasses = {
-    emerald: "bg-emerald-50 text-emerald-700",
-    blue: "bg-blue-50 text-blue-700",
-    purple: "bg-purple-50 text-purple-700",
-    amber: "bg-amber-50 text-amber-700",
-  };
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </span>
-        <span
-          className={`flex h-8 w-8 items-center justify-center rounded-lg ${iconClasses[color]}`}
-        >
-          {icon}
-        </span>
-      </div>
-      <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
+      {activeTab === "purchases" && (
+        <Card>
+          <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Purchases &amp; Supplier Payables</CardTitle>
+              <CardDescription>
+                Filtered by active date criteria. Excludes cancelled orders from spend totals.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/purchases"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-[var(--brand-text)]" />
+                Manage Purchases
+              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!filteredPurchases.length}
+                leftIcon={<Download className="h-3.5 w-3.5 text-[var(--brand-text)]" />}
+                onClick={() =>
+                  downloadCsv(
+                    `purchases-${getFilenameRange()}.csv`,
+                    [
+                      "Purchase #",
+                      "Date",
+                      "Supplier",
+                      "Grand Total",
+                      "Amount Paid",
+                      "Payable",
+                      "Payment Status",
+                      "Status",
+                    ],
+                    filteredPurchases.map((p) => [
+                      p.purchase_number,
+                      p.purchase_date,
+                      p.supplier_name,
+                      p.grand_total.toFixed(2),
+                      p.amount_paid.toFixed(2),
+                      (p.status === "received"
+                        ? Math.max(p.grand_total - p.amount_paid, 0)
+                        : 0
+                      ).toFixed(2),
+                      p.payment_status,
+                      p.status,
+                    ])
+                  )
+                }
+              >
+                Export Purchases
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <StatCard
+                label="Received Spend"
+                value={money(totalPurchasesAmount)}
+                tone="brand"
+              />
+              <StatCard
+                label="Paid to Suppliers"
+                value={money(totalPurchasesPaid)}
+                tone="success"
+                valueClassName="text-[#16A34A]"
+              />
+              <StatCard
+                label="Outstanding Payables"
+                value={money(totalPurchasesPayable)}
+                tone="warning"
+                valueClassName="text-[#D97706]"
+              />
+            </div>
+
+            <ReportTable
+              headers={[
+                "Purchase #",
+                "Supplier",
+                "Date",
+                "Status",
+                "Payment",
+                "Total",
+                "Payable",
+              ]}
+              emptyMessage="No purchase orders match the selected dates."
+            >
+              {filteredPurchases.map((purchase) => (
+                <tr
+                  key={purchase.id}
+                  className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <td className="py-3 font-mono font-semibold text-[var(--brand-text)]">
+                    <Link
+                      href={`/purchases?q=${encodeURIComponent(purchase.purchase_number)}`}
+                      className="hover:underline"
+                    >
+                      {purchase.purchase_number}
+                    </Link>
+                  </td>
+                  <td className="py-3 text-[var(--foreground)]">
+                    <Link
+                      href={`/suppliers?q=${encodeURIComponent(purchase.supplier_name)}`}
+                      className="font-medium hover:text-[var(--brand-text)] hover:underline"
+                    >
+                      {purchase.supplier_name}
+                    </Link>
+                  </td>
+                  <td className="py-3 text-right text-xs text-[var(--slate-secondary)]">
+                    {formatDateKey(purchase.purchase_date.slice(0, 10))}
+                  </td>
+                  <td className="py-3 text-right">
+                    <Badge
+                      variant={purchase.status === "received" ? "brand" : "danger"}
+                      className="capitalize"
+                    >
+                      {purchase.status}
+                    </Badge>
+                  </td>
+                  <td className="py-3 text-right">
+                    <Badge
+                      variant={
+                        purchase.payment_status === "paid"
+                          ? "success"
+                          : purchase.payment_status === "partial"
+                            ? "warning"
+                            : "neutral"
+                      }
+                      className="capitalize"
+                    >
+                      {purchase.payment_status}
+                    </Badge>
+                  </td>
+                  <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {money(purchase.grand_total)}
+                  </td>
+                  <td className="py-3 text-right font-mono font-semibold text-[#D97706] tabular-nums">
+                    {money(
+                      purchase.status === "received"
+                        ? Math.max(purchase.grand_total - purchase.amount_paid, 0)
+                        : 0
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </ReportTable>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "expenses" && (
+        <Card>
+          <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Operating Expenses &amp; Cashflow Summary</CardTitle>
+              <CardDescription>
+                Category expense breakdown and net cashflow across Sales, Purchases, and Expenses.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/expenses"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                <Wallet className="h-3.5 w-3.5 text-[#D97706]" />
+                Manage Expenses
+              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!filteredExpenses.length}
+                leftIcon={<Download className="h-3.5 w-3.5 text-[var(--brand-text)]" />}
+                onClick={() =>
+                  downloadCsv(
+                    `expenses-${getFilenameRange()}.csv`,
+                    [
+                      "Date",
+                      "Category",
+                      "Payment Method",
+                      "Description",
+                      "Reference",
+                      "Amount",
+                    ],
+                    filteredExpenses.map((e) => [
+                      e.expense_date,
+                      e.category,
+                      e.payment_method,
+                      e.description,
+                      e.reference,
+                      e.amount.toFixed(2),
+                    ])
+                  )
+                }
+              >
+                Export Expenses
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {expenseCategoriesSummary.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {expenseCategoriesSummary.map((cat) => (
+                  <StatCard
+                    key={cat.category}
+                    label={cat.category}
+                    value={money(cat.amount)}
+                    detail={`${cat.count} ${cat.count === 1 ? "entry" : "entries"}`}
+                  />
+                ))}
+              </div>
+            )}
+
+            <ReportTable
+              headers={["Date", "Category", "Description", "Method", "Reference", "Amount"]}
+              emptyMessage="No operating expenses match the selected dates."
+            >
+              {filteredExpenses.map((expense) => (
+                <tr
+                  key={expense.id}
+                  className="text-sm transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <td className="py-3 text-xs text-[var(--slate-secondary)]">
+                    {formatDateKey(expense.expense_date.slice(0, 10))}
+                  </td>
+                  <td className="py-3 font-medium text-[var(--foreground)]">
+                    {expense.category}
+                  </td>
+                  <td className="py-3 text-right text-xs text-[var(--slate-secondary)]">
+                    {expense.description || "-"}
+                  </td>
+                  <td className="py-3 text-right">
+                    <Badge variant="neutral" className="font-mono uppercase">
+                      {expense.payment_method}
+                    </Badge>
+                  </td>
+                  <td className="py-3 text-right font-mono text-xs text-[var(--slate-secondary)]">
+                    {expense.reference || "-"}
+                  </td>
+                  <td className="py-3 text-right font-mono font-semibold text-[var(--foreground)] tabular-nums">
+                    {money(expense.amount)}
+                  </td>
+                </tr>
+              ))}
+            </ReportTable>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -1361,10 +1904,10 @@ function ReportTable({
 }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
-    <div className="overflow-x-auto">
+    <div className="w-full max-w-full overflow-x-auto">
       <table className="w-full min-w-[560px] text-left">
         <thead>
-          <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-[var(--border)] text-[11px] font-semibold uppercase tracking-wide text-[var(--slate-secondary)]">
             {headers.map((header, index) => (
               <th
                 key={header}
@@ -1379,14 +1922,14 @@ function ReportTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-[var(--border)]">
           {hasRows ? (
             children
           ) : (
             <tr>
               <td
                 colSpan={headers.length}
-                className="py-10 text-center text-sm text-slate-500"
+                className="py-10 text-center text-sm text-[var(--slate-secondary)]"
               >
                 {emptyMessage}
               </td>

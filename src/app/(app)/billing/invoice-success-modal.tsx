@@ -24,6 +24,8 @@ interface Props {
   customerPhone: string;
   customerName?: string | null;
   hasWhatsappConsent?: boolean;
+  hasCustomerRecord?: boolean;
+  whatsappConfigured?: boolean;
   items?: Array<{ name: string; quantity?: number; lineTotal?: number }>;
 }
 
@@ -36,13 +38,72 @@ export default function InvoiceSuccessModal({
   currency = "INR",
   customerPhone,
   customerName,
+  hasWhatsappConsent = false,
+  hasCustomerRecord = false,
+  whatsappConfigured = false,
   items,
 }: Props) {
   const [whatsappStatus, setWhatsappStatus] = useState<string | null>(null);
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
   const [isPreparingWhatsApp, setIsPreparingWhatsApp] = useState(false);
+  const [isSendingCloudApi, setIsSendingCloudApi] = useState(false);
 
   if (!isOpen) return null;
+
+  async function handleCloudApiWhatsApp() {
+    if (isSendingCloudApi || isPreparingWhatsApp) return;
+
+    setIsSendingCloudApi(true);
+    setWhatsappError(null);
+    setWhatsappStatus(null);
+
+    try {
+      const response = await fetch("/api/whatsapp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceId }),
+      });
+
+      const result = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        pendingConfig?: boolean;
+        publicLinkSent?: boolean;
+        message?: string;
+        warning?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        setWhatsappError(
+          result.error || "Could not dispatch WhatsApp message via Cloud API."
+        );
+        return;
+      }
+
+      if (result.pendingConfig) {
+        setWhatsappError(
+          result.message ||
+            "Meta WhatsApp Cloud API credentials are not yet configured on server."
+        );
+        return;
+      }
+
+      if (result.warning) {
+        setWhatsappStatus(result.warning);
+        return;
+      }
+
+      setWhatsappStatus(
+        "Invoice PDF and secure view link sent via Meta WhatsApp Cloud API."
+      );
+    } catch {
+      setWhatsappError(
+        "Network error while contacting Meta WhatsApp Cloud API endpoint."
+      );
+    } finally {
+      setIsSendingCloudApi(false);
+    }
+  }
 
   async function handleDirectWhatsApp() {
     if (isPreparingWhatsApp) return;
@@ -122,7 +183,7 @@ export default function InvoiceSuccessModal({
             <span>Back to POS</span>
           </button>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold text-[#2563EB]">
+            <span className="font-mono text-xs font-semibold text-[var(--brand-text)]">
               {invoiceNumber}
             </span>
             <button
@@ -181,10 +242,49 @@ export default function InvoiceSuccessModal({
           )}
 
           <div className="space-y-2.5">
+            {whatsappConfigured ? (
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={handleCloudApiWhatsApp}
+                  disabled={
+                    isSendingCloudApi ||
+                    isPreparingWhatsApp ||
+                    (hasCustomerRecord && !hasWhatsappConsent)
+                  }
+                  aria-busy={isSendingCloudApi}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  <FileText className="h-4 w-4" />
+                  <span>
+                    {isSendingCloudApi
+                      ? "Sending PDF via Cloud API..."
+                      : `Auto-Send PDF (Cloud API) to ${customerPhone}`}
+                  </span>
+                </button>
+                {hasCustomerRecord && !hasWhatsappConsent && (
+                  <p className="text-[11px] text-[#D97706]">
+                    Customer has not opted into WhatsApp consent — update consent
+                    in Customers or use manual WhatsApp below.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--slate-secondary)]">
+                Auto-PDF dispatch disabled:{" "}
+                <Link
+                  href="/settings"
+                  className="font-medium text-[var(--brand-text)] hover:underline"
+                >
+                  configure Meta Cloud API env vars
+                </Link>
+              </p>
+            )}
+
             <button
               type="button"
               onClick={handleDirectWhatsApp}
-              disabled={isPreparingWhatsApp}
+              disabled={isPreparingWhatsApp || isSendingCloudApi}
               aria-busy={isPreparingWhatsApp}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#16A34A] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#15803D] disabled:opacity-50 cursor-pointer"
             >
@@ -199,7 +299,7 @@ export default function InvoiceSuccessModal({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1D4ED8] cursor-pointer"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#7C3AED] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#6D28D9] cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>Print / Save Invoice (PDF)</span>

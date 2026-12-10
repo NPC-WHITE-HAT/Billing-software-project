@@ -246,10 +246,10 @@ export default async function PublicInvoicePage({ params }: PageProps) {
           </div>
 
           <div className="shrink-0 sm:text-right">
-            <span className="inline-block px-3 py-1 rounded-md bg-slate-900 text-white print:bg-black text-xs font-bold uppercase tracking-wider">
+            <span className="inline-block px-3 py-1 rounded-md bg-[#111322] text-white print:bg-black text-xs font-bold uppercase tracking-wider">
               INVOICE
             </span>
-            <div className="mt-2 font-mono font-bold text-sm text-slate-900 break-all">
+            <div className="mt-2 font-mono font-bold text-sm text-[#7C3AED] print:text-slate-900 break-all">
               {invoice.invoiceNumber}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">

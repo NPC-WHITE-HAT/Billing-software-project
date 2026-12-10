@@ -20,9 +20,34 @@ export function getWhatsAppConfig(): WhatsAppConfig {
   };
 }
 
+export interface WhatsAppSetupStatus {
+  configured: boolean;
+  phoneNumberIdSet: boolean;
+  accessTokenSet: boolean;
+  businessAccountIdSet: boolean;
+  webhookVerifyTokenSet: boolean;
+  appSecretSet: boolean;
+  serviceRoleKeySet: boolean;
+  templateName: string;
+}
+
 export function isWhatsAppConfigured(): boolean {
   const config = getWhatsAppConfig();
   return Boolean(config.phoneNumberId && config.accessToken);
+}
+
+export function getWhatsAppSetupStatus(): WhatsAppSetupStatus {
+  const config = getWhatsAppConfig();
+  return {
+    configured: Boolean(config.phoneNumberId && config.accessToken),
+    phoneNumberIdSet: Boolean(config.phoneNumberId),
+    accessTokenSet: Boolean(config.accessToken),
+    businessAccountIdSet: Boolean(config.businessAccountId),
+    webhookVerifyTokenSet: Boolean(config.webhookVerifyToken),
+    appSecretSet: Boolean(config.appSecret),
+    serviceRoleKeySet: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    templateName: config.templateName,
+  };
 }
 
 export function sanitizePhoneNumber(phone: string): string {

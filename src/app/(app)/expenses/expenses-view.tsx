@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Wallet, Edit2, Trash2, AlertCircle } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { createExpense, updateExpense, deleteExpense } from "./actions";
-import { Card, CardContent } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -56,6 +57,8 @@ interface Props {
   currency: string;
   timezone?: string;
   migrationPending?: boolean;
+  initialSearch?: string;
+  initialAction?: string;
 }
 
 const PAGE_SIZE = 20;
@@ -65,15 +68,19 @@ export default function ExpensesView({
   currency,
   timezone,
   migrationPending,
+  initialSearch = "",
+  initialAction,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [page, setPage] = useState(1);
 
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(
+    () => initialAction === "new" && !migrationPending
+  );
   const [editing, setEditing] = useState<ExpenseRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ExpenseRow | null>(null);
   const [saving, setSaving] = useState(false);
@@ -201,7 +208,7 @@ export default function ExpensesView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {migrationPending && (
         <div
           role="alert"
@@ -219,39 +226,47 @@ export default function ExpensesView({
         title="Expenses"
         description="Track operating costs, rent, salaries, and miscellaneous outflows"
         actions={
-          <Button
-            variant="primary"
-            onClick={openNew}
-            disabled={migrationPending}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Add Expense
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/reports?tab=expenses"
+              className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Cashflow Report
+            </Link>
+            <Link
+              href="/purchases"
+              className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Purchases
+            </Link>
+            <Button
+              variant="primary"
+              onClick={openNew}
+              disabled={migrationPending}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              Add Expense
+            </Button>
+          </div>
         }
       />
 
       {/* Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-              Filtered Total
-            </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
-              {formatCurrency(totalAmount, currency)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-              Entries
-            </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
-              {filtered.length}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Filtered Total"
+          value={formatCurrency(totalAmount, currency)}
+          tone="warning"
+          icon={<Wallet className="h-4 w-4" />}
+          actionLabel="Cashflow Report"
+          actionHref="/reports?tab=expenses"
+        />
+        <StatCard
+          label="Entries"
+          value={filtered.length}
+          tone="neutral"
+          detail="Matching current filters"
+        />
       </div>
 
       {/* Filters */}

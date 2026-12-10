@@ -3,7 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { issuePublicInvoiceAccessTokenForCurrentUser } from "@/lib/public-invoice-access";
-import { revalidatePath } from "next/cache";
+import {
+  revalidateBillingPaths,
+  revalidateInvoicePrintPath,
+} from "@/lib/revalidation";
 
 const INVOICE_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -56,7 +59,7 @@ export async function revokePublicInvoiceAccessToken(invoiceId: string) {
       };
     }
 
-    revalidatePath(`/invoices/${invoiceId}/print`);
+    revalidateInvoicePrintPath(invoiceId);
     return { success: true as const, revoked: data };
   } catch (error: unknown) {
     logPublicInvoiceLinkFailure(
@@ -138,11 +141,7 @@ export async function processInvoiceCreation(payload: CreateInvoicePayload) {
   );
 
   if (!rpcError && rpcResult?.success) {
-    revalidatePath("/billing");
-    revalidatePath("/dashboard");
-    revalidatePath("/inventory");
-    revalidatePath("/reports");
-    revalidatePath("/products");
+    revalidateBillingPaths(rpcResult.invoice_id);
 
     return {
       success: true,
@@ -305,11 +304,7 @@ export async function processInvoiceCreation(payload: CreateInvoicePayload) {
       reference_number: payload.paymentReference?.trim() || null,
     });
 
-    revalidatePath("/billing");
-    revalidatePath("/dashboard");
-    revalidatePath("/inventory");
-    revalidatePath("/reports");
-    revalidatePath("/products");
+    revalidateBillingPaths(invoiceId);
 
     return {
       success: true,

@@ -25,13 +25,13 @@ export interface ButtonProps
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#2563EB] text-white hover:bg-[#1D4ED8] focus-visible:ring-[#2563EB] shadow-xs",
+    "bg-[#7C3AED] text-white hover:bg-[#6D28D9] focus-visible:ring-[#7C3AED] shadow-xs",
   secondary:
-    "bg-[var(--surface-muted)] text-[var(--foreground)] hover:bg-[var(--border)] focus-visible:ring-[#64748B]",
+    "bg-[var(--surface-muted)] text-[var(--foreground)] hover:bg-[var(--border)] focus-visible:ring-[#777187]",
   outline:
-    "border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-muted)] focus-visible:ring-[#2563EB]",
+    "border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--surface-muted)] focus-visible:ring-[#7C3AED]",
   ghost:
-    "bg-transparent text-[var(--slate-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:ring-[#64748B]",
+    "bg-transparent text-[var(--slate-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] focus-visible:ring-[#777187]",
   danger:
     "bg-[#DC2626] text-white hover:bg-[#B91C1C] focus-visible:ring-[#DC2626] shadow-xs",
   success:

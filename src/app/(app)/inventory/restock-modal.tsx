@@ -133,7 +133,7 @@ export default function RestockModal({ isOpen, onClose, product }: Props) {
                   className={cn(
                     "rounded-lg border py-2 text-xs font-medium transition-colors cursor-pointer",
                     mode === "adjustment"
-                      ? "border-[#2563EB] bg-[var(--brand-subtle)] text-[#2563EB]"
+                      ? "border-[#7C3AED] bg-[var(--brand-subtle)] text-[var(--brand-text)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--slate-secondary)] hover:text-[var(--foreground)]"
                   )}
                 >
@@ -154,7 +154,7 @@ export default function RestockModal({ isOpen, onClose, product }: Props) {
                     className={cn(
                       "flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-medium transition-colors cursor-pointer",
                       adjustmentDirection === "add"
-                        ? "border-[#2563EB] bg-[var(--brand-subtle)] text-[var(--foreground)]"
+                        ? "border-[#7C3AED] bg-[var(--brand-subtle)] text-[var(--foreground)]"
                         : "border-[var(--border)] text-[var(--slate-secondary)]"
                     )}
                   >

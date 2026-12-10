@@ -13,7 +13,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { EmptyState } from "@/components/ui/states";
+import { StatCard } from "@/components/ui/stat-card";
+import { RevenueBarChart } from "@/components/ui/bar-chart";
+import { EmptyState, PageHeader } from "@/components/ui/states";
 import {
   Table,
   TableBody,
@@ -33,7 +35,35 @@ import {
   CalendarDays,
   PlusCircle,
   ReceiptText,
+  ShoppingBag,
+  Wallet,
+  Truck,
+  Settings,
 } from "lucide-react";
+
+function isMissingTableError(
+  err: { code?: string; message?: string } | null | undefined
+): boolean {
+  if (!err) return false;
+  return (
+    err.code === "PGRST205" ||
+    Boolean(err.message && /could not find the table/i.test(err.message))
+  );
+}
+
+function getMonthStartDateKey(now: Date, timeZone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(now);
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    if (year && month) return `${year}-${month}-01`;
+  } catch {}
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
 
 export const metadata = {
   title: "Dashboard | QELANTO",
@@ -61,6 +91,7 @@ export default async function DashboardPage() {
     now.getMonth(),
     1
   ).toISOString();
+  const monthStartDate = getMonthStartDateKey(now, timezone);
 
   const [
     { data: todayInvoices },
@@ -70,6 +101,10 @@ export default async function DashboardPage() {
     { count: totalInvoicesCount },
     { data: lowStockProducts },
     { data: recentInvoices },
+    monthPurchasesRes,
+    payablesRes,
+    monthExpensesRes,
+    suppliersCountRes,
   ] = await Promise.all([
     supabase
       .from("invoices")
@@ -111,7 +146,55 @@ export default async function DashboardPage() {
       .eq("business_id", businessId)
       .order("created_at", { ascending: false })
       .limit(6),
+    supabase
+      .from("purchases")
+      .select("grand_total")
+      .eq("business_id", businessId)
+      .eq("status", "received")
+      .gte("purchase_date", monthStartDate),
+    supabase
+      .from("purchases")
+      .select("grand_total, amount_paid")
+      .eq("business_id", businessId)
+      .eq("status", "received"),
+    supabase
+      .from("expenses")
+      .select("amount")
+      .eq("business_id", businessId)
+      .gte("expense_date", monthStartDate),
+    supabase
+      .from("suppliers")
+      .select("*", { count: "exact", head: true })
+      .eq("business_id", businessId)
+      .eq("status", "active"),
   ]);
+
+  const monthPurchases = isMissingTableError(monthPurchasesRes.error)
+    ? []
+    : monthPurchasesRes.data || [];
+  const allPayablePurchases = isMissingTableError(payablesRes.error)
+    ? []
+    : payablesRes.data || [];
+  const monthExpenses = isMissingTableError(monthExpensesRes.error)
+    ? []
+    : monthExpensesRes.data || [];
+  const activeSuppliersCount = isMissingTableError(suppliersCountRes.error)
+    ? 0
+    : suppliersCountRes.count ?? 0;
+
+  const monthPurchasesTotal = monthPurchases.reduce(
+    (sum, p) => sum + Number(p.grand_total || 0),
+    0
+  );
+  const outstandingPayables = allPayablePurchases.reduce(
+    (sum, p) =>
+      sum + Math.max(Number(p.grand_total || 0) - Number(p.amount_paid || 0), 0),
+    0
+  );
+  const monthExpensesTotal = monthExpenses.reduce(
+    (sum, e) => sum + Number(e.amount || 0),
+    0
+  );
 
   const todaySales = (todayInvoices || []).reduce(
     (sum, inv) => sum + Number(inv.grand_total || 0),
@@ -142,138 +225,185 @@ export default async function DashboardPage() {
     );
     const key = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString("en-IN", { weekday: "short" });
-    const total = (monthInvoices || [])
-      .filter((inv) => (inv.created_at || "").slice(0, 10) === key)
-      .reduce((sum, inv) => sum + Number(inv.grand_total || 0), 0);
-    return { key, label, total };
+    const dayInvoices = (monthInvoices || []).filter(
+      (inv) => (inv.created_at || "").slice(0, 10) === key
+    );
+    const total = dayInvoices.reduce(
+      (sum, inv) => sum + Number(inv.grand_total || 0),
+      0
+    );
+    return {
+      key,
+      label,
+      value: total,
+      sublabel: `${dayInvoices.length} inv`,
+    };
   });
-  const maxDayTotal = Math.max(...last7Days.map((d) => d.total), 1);
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="min-w-0 space-y-1.5">
+    <div className="min-w-0 space-y-6">
+      {/* Header */}
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span>Welcome back, {context.user.fullName}</span>
             <Badge variant="brand">
               <CategoryIcon name={resolvedCategory.icon} className="h-3.5 w-3.5" />
               <span>{resolvedCategory.displayName}</span>
             </Badge>
-            <h1 className="text-xl font-semibold tracking-tight text-[var(--foreground)] sm:text-2xl">
-              Welcome back, {context.user.fullName}
-            </h1>
-            <p className="text-xs text-[var(--slate-secondary)] sm:text-sm">
-              {context.business.name} &bull; {currency}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
+          </span>
+        }
+        description={`${context.business.name} • ${currency} workspace overview`}
+        actions={
+          <div className="flex flex-wrap gap-2">
             <Link
               href="/billing"
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white shadow-2xs transition-colors hover:bg-[#1D4ED8]"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#7C3AED] px-4 text-sm font-medium text-white shadow-2xs transition-colors hover:bg-[#6D28D9]"
             >
               <ReceiptText className="h-4 w-4" />
               <span>Open POS Terminal</span>
             </Link>
             <Link
-              href="/products"
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+              href="/products?action=new"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
             >
               <PlusCircle className="h-4 w-4" />
               <span>Add Product</span>
             </Link>
+            <Link
+              href="/purchases?action=new"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span>Record Purchase</span>
+            </Link>
+            <Link
+              href="/expenses?action=new"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Add Expense</span>
+            </Link>
+            <Link
+              href="/settings"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              <Settings className="h-4 w-4" />
+              <span>Settings</span>
+            </Link>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
       {/* KPI Metrics Grid */}
       <section
         aria-label="Business metrics"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Today&apos;s Sales
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--success-subtle)] text-[#16A34A]">
-                <TrendingUp className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-              {formatCurrency(todaySales, currency)}
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-[var(--slate-secondary)]">
+        <StatCard
+          label="Today's Sales"
+          value={formatCurrency(todaySales, currency)}
+          tone="success"
+          icon={<TrendingUp className="h-4 w-4" />}
+          detail={
+            <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
               <span>{todayInvoicesCount} invoices billed today</span>
-            </div>
-          </CardContent>
-        </Card>
+            </span>
+          }
+          actionLabel="Reports"
+          actionHref="/reports"
+        />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                This Month
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-subtle)] text-[#2563EB]">
-                <CalendarDays className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-              {formatCurrency(monthSales, currency)}
-            </div>
-            <div className="mt-2 text-xs text-[var(--slate-secondary)]">
-              {monthInvoicesCount} invoices this month
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="This Month"
+          value={formatCurrency(monthSales, currency)}
+          tone="brand"
+          icon={<CalendarDays className="h-4 w-4" />}
+          detail={`${monthInvoicesCount} invoices this month`}
+          actionLabel="Analytics"
+          actionHref="/reports?tab=sales"
+        />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Total Customers
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--foreground)]">
-                <Users className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-              {totalCustomersCount ?? 0}
-            </div>
-            <div className="mt-2 text-xs text-[var(--slate-secondary)]">
-              Registered customer profiles
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Total Customers"
+          value={totalCustomersCount ?? 0}
+          tone="neutral"
+          icon={<Users className="h-4 w-4" />}
+          detail="Registered profiles"
+          actionLabel="Manage"
+          actionHref="/customers"
+        />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Active Inventory
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--foreground)]">
-                <Package className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-              {totalProductsCount ?? 0}
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-[#D97706]">
+        <StatCard
+          label="Active Inventory"
+          value={totalProductsCount ?? 0}
+          tone={actualLowStock.length > 0 ? "warning" : "neutral"}
+          icon={<Package className="h-4 w-4" />}
+          detail={
+            <span className="inline-flex items-center gap-1.5 text-[#D97706]">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>{actualLowStock.length} items low in stock</span>
-            </div>
-          </CardContent>
-        </Card>
+              <span>{actualLowStock.length} low stock</span>
+            </span>
+          }
+          actionLabel="Inventory"
+          actionHref="/inventory"
+        />
+      </section>
+
+      {/* Procurement, Expenses & Suppliers Pulse */}
+      <section
+        aria-label="Procurement and expenses metrics"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
+        <StatCard
+          label="Monthly Purchases"
+          value={formatCurrency(monthPurchasesTotal, currency)}
+          tone="brand"
+          icon={<ShoppingBag className="h-4 w-4" />}
+          detail={`${monthPurchases.length} orders • Payable: ${formatCurrency(
+            outstandingPayables,
+            currency
+          )}`}
+          actionLabel="Purchases"
+          actionHref="/purchases"
+        />
+
+        <StatCard
+          label="Monthly Expenses"
+          value={formatCurrency(monthExpensesTotal, currency)}
+          tone="warning"
+          icon={<Wallet className="h-4 w-4" />}
+          detail={`${monthExpenses.length} expense entries this month`}
+          actionLabel="Expenses"
+          actionHref="/expenses"
+        />
+
+        <StatCard
+          label="Active Suppliers"
+          value={activeSuppliersCount}
+          tone="neutral"
+          icon={<Truck className="h-4 w-4" />}
+          detail={
+            <span>
+              Net Cashflow:{" "}
+              <span className="font-mono font-semibold text-[var(--foreground)]">
+                {formatCurrency(
+                  monthSales - monthPurchasesTotal - monthExpensesTotal,
+                  currency
+                )}
+              </span>
+            </span>
+          }
+          actionLabel="Suppliers"
+          actionHref="/suppliers"
+        />
       </section>
 
       {/* 7-Day Revenue Trend */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <div>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="min-w-0">
             <CardTitle>7-Day Revenue</CardTitle>
             <CardDescription>
               Completed invoice totals over the past 7 days
@@ -281,52 +411,24 @@ export default async function DashboardPage() {
           </div>
           <Link
             href="/reports"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--brand-text)] hover:underline"
           >
             Full reports <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </CardHeader>
         <CardContent>
-          <div className="grid h-32 grid-cols-7 items-end gap-2 pt-2 sm:gap-4">
-            {last7Days.map((day) => {
-              const pct = Math.max(
-                Math.round((day.total / maxDayTotal) * 100),
-                day.total > 0 ? 12 : 4
-              );
-              return (
-                <div
-                  key={day.key}
-                  className="flex h-full flex-col items-center justify-end gap-1.5"
-                >
-                  <div className="flex w-full max-w-[36px] flex-1 items-end">
-                    <div
-                      title={`${day.label}: ${formatCurrency(day.total, currency)}`}
-                      style={{ height: `${pct}%` }}
-                      className={`w-full rounded-t-md transition-all ${
-                        day.total > 0
-                          ? "bg-[#2563EB]"
-                          : "bg-[var(--surface-muted)]"
-                      }`}
-                    />
-                  </div>
-                  <span className="text-[11px] font-medium text-[var(--slate-secondary)]">
-                    {day.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          <RevenueBarChart data={last7Days} currency={currency} />
         </CardContent>
       </Card>
 
       {/* Recent Invoices & Stock Alerts */}
       <section
         aria-label="Recent activity and stock alerts"
-        className="grid grid-cols-1 gap-5 xl:grid-cols-3"
+        className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-3"
       >
         <Card className="min-w-0 xl:col-span-2">
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle>Recent Invoices</CardTitle>
               <CardDescription>
                 Latest customer billing transactions ({totalInvoicesCount ?? 0}{" "}
@@ -335,7 +437,7 @@ export default async function DashboardPage() {
             </div>
             <Link
               href="/reports"
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--brand-text)] hover:underline"
             >
               View all <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -350,7 +452,7 @@ export default async function DashboardPage() {
                   action={
                     <Link
                       href="/billing"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 text-xs font-medium text-white hover:bg-[#1D4ED8]"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-xs font-medium text-white hover:bg-[#6D28D9]"
                     >
                       <PlusCircle className="h-3.5 w-3.5" /> Create Bill
                     </Link>
@@ -358,7 +460,7 @@ export default async function DashboardPage() {
                 />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="w-full max-w-full overflow-x-auto">
                 <Table className="min-w-[600px]">
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
@@ -375,15 +477,21 @@ export default async function DashboardPage() {
                         <TableCell className="font-mono font-semibold">
                           <Link
                             href={`/invoices/${inv.id}/print`}
-                            className="text-[#2563EB] hover:underline"
+                            className="text-[var(--brand-text)] hover:underline"
                           >
                             {inv.invoice_number}
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <div className="font-medium text-[var(--foreground)]">
+                          <Link
+                            href={`/customers?q=${encodeURIComponent(
+                              inv.customer_phone_snapshot ||
+                                inv.customer_name_snapshot
+                            )}`}
+                            className="font-medium text-[var(--foreground)] hover:text-[var(--brand-text)] hover:underline"
+                          >
                             {inv.customer_name_snapshot}
-                          </div>
+                          </Link>
                           {inv.customer_phone_snapshot && (
                             <div className="font-mono text-[11px] text-[var(--slate-secondary)]">
                               {inv.customer_phone_snapshot}
@@ -421,8 +529,8 @@ export default async function DashboardPage() {
 
         {/* Low Stock Alerts */}
         <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle>Stock Alerts</CardTitle>
               <CardDescription>
                 Items nearing replenishment threshold
@@ -430,7 +538,7 @@ export default async function DashboardPage() {
             </div>
             <Link
               href="/inventory"
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--brand-text)] hover:underline"
             >
               Inventory <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -447,12 +555,15 @@ export default async function DashboardPage() {
                 {actualLowStock.map((prod) => (
                   <div
                     key={prod.id}
-                    className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-[var(--warning-subtle)] p-3"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-[var(--warning-subtle)] p-3"
                   >
                     <div className="min-w-0 pr-2">
-                      <div className="truncate text-sm font-medium text-[var(--foreground)]">
+                      <Link
+                        href={`/inventory?q=${encodeURIComponent(prod.sku)}`}
+                        className="block truncate text-sm font-medium text-[var(--foreground)] hover:text-[var(--brand-text)] hover:underline"
+                      >
                         {prod.name}
-                      </div>
+                      </Link>
                       <div className="font-mono text-xs text-[var(--slate-secondary)]">
                         SKU: {prod.sku}
                       </div>
@@ -461,8 +572,14 @@ export default async function DashboardPage() {
                       <div className="font-mono text-xs font-semibold text-[#D97706] tabular-nums">
                         {prod.stock_quantity} left
                       </div>
-                      <div className="text-[11px] text-[var(--slate-secondary)] tabular-nums">
-                        Min: {prod.low_stock_threshold}
+                      <div className="mt-0.5 flex items-center justify-end gap-2 text-[11px] text-[var(--slate-secondary)] tabular-nums">
+                        <span>Min: {prod.low_stock_threshold}</span>
+                        <Link
+                          href={`/purchases?action=new&productId=${encodeURIComponent(prod.id)}`}
+                          className="font-semibold text-[var(--brand-text)] hover:underline"
+                        >
+                          Order
+                        </Link>
                       </div>
                     </div>
                   </div>

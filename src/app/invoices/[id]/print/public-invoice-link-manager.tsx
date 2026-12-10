@@ -5,6 +5,11 @@ import {
   issuePublicInvoiceAccessToken,
   revokePublicInvoiceAccessToken,
 } from "@/app/(app)/billing/actions";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Copy, Link2, ShieldOff } from "lucide-react";
 
 interface Props {
   invoiceId: string;
@@ -16,6 +21,7 @@ export default function PublicInvoiceLinkManager({ invoiceId }: Props) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [isWorking, setIsWorking] = useState(false);
+  const [confirmRevokeOpen, setConfirmRevokeOpen] = useState(false);
 
   async function handleIssue() {
     setIsWorking(true);
@@ -31,7 +37,9 @@ export default function PublicInvoiceLinkManager({ invoiceId }: Props) {
 
       setPublicUrl(new URL(result.urlPath, window.location.origin).toString());
       setExpiresAt(result.expiresAt);
-      setStatus("New public invoice link created. Any previous link was revoked.");
+      setStatus(
+        "New public invoice link created. Any previous link was revoked."
+      );
     } catch {
       setError("Could not issue a public link. Please try again.");
     } finally {
@@ -51,15 +59,7 @@ export default function PublicInvoiceLinkManager({ invoiceId }: Props) {
     }
   }
 
-  async function handleRevoke() {
-    if (
-      !window.confirm(
-        "Revoke the public invoice link? Anyone with the link will lose access."
-      )
-    ) {
-      return;
-    }
-
+  async function handleConfirmRevoke() {
     setIsWorking(true);
     setStatus("");
     setError("");
@@ -82,86 +82,112 @@ export default function PublicInvoiceLinkManager({ invoiceId }: Props) {
       setError("Could not revoke the public link. Please try again.");
     } finally {
       setIsWorking(false);
+      setConfirmRevokeOpen(false);
     }
   }
 
   return (
-    <section
-      aria-label="Public invoice link management"
-      className="print:hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-slate-900">
-            Public invoice link
-          </h2>
-          <p className="mt-1 max-w-xl text-xs text-slate-600">
-            Anyone with the link can view this invoice until it expires or is
-            revoked.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleIssue}
-            disabled={isWorking}
-            className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isWorking ? "Working..." : "Generate / Regenerate"}
-          </button>
-          <button
-            type="button"
-            onClick={handleRevoke}
-            disabled={isWorking}
-            className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Revoke link
-          </button>
-        </div>
-      </div>
-
-      {publicUrl && (
-        <div className="mt-3 space-y-1">
-          <label
-            htmlFor="public-invoice-url"
-            className="text-xs font-semibold text-slate-700"
-          >
-            Customer-facing link
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id="public-invoice-url"
-              type="text"
-              readOnly
-              value={publicUrl}
-              className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
-            />
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Copy link
-            </button>
+    <>
+      <Card
+        aria-label="Public invoice link management"
+        className="print:hidden"
+      >
+        <CardContent className="p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--foreground)]">
+                Public invoice link
+              </h2>
+              <p className="mt-1 max-w-xl text-xs text-[var(--slate-secondary)]">
+                Anyone with the link can view this invoice until it expires or
+                is revoked.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleIssue}
+                loading={isWorking}
+                leftIcon={<Link2 className="h-3.5 w-3.5" />}
+              >
+                Generate / Regenerate
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmRevokeOpen(true)}
+                disabled={isWorking}
+                leftIcon={<ShieldOff className="h-3.5 w-3.5 text-[#DC2626]" />}
+                className="border-[#DC2626]/25 text-[#DC2626] hover:bg-[var(--danger-subtle)]"
+              >
+                Revoke link
+              </Button>
+            </div>
           </div>
-          {expiresAt && (
-            <p className="text-xs text-slate-500">
-              Expires {new Date(expiresAt).toLocaleString()}
+
+          {publicUrl && (
+            <div className="mt-3 space-y-1.5">
+              <label
+                htmlFor="public-invoice-url"
+                className="text-xs font-semibold text-[var(--foreground)]"
+              >
+                Customer-facing link
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="public-invoice-url"
+                  type="text"
+                  readOnly
+                  value={publicUrl}
+                  className="min-w-0 flex-1 font-mono text-xs"
+                />
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={handleCopy}
+                  leftIcon={<Copy className="h-3.5 w-3.5" />}
+                >
+                  Copy link
+                </Button>
+              </div>
+              {expiresAt && (
+                <p className="text-xs text-[var(--slate-secondary)]">
+                  Expires {new Date(expiresAt).toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          {status && (
+            <p
+              role="status"
+              className="mt-3 text-xs font-medium text-[#16A34A]"
+            >
+              {status}
             </p>
           )}
-        </div>
-      )}
+          {error && (
+            <p
+              role="alert"
+              className="mt-3 text-xs font-medium text-[#DC2626]"
+            >
+              {error}
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
-      {status && (
-        <p role="status" className="mt-3 text-xs font-medium text-emerald-700">
-          {status}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-3 text-xs font-medium text-red-700">
-          {error}
-        </p>
-      )}
-    </section>
+      <ConfirmDialog
+        open={confirmRevokeOpen}
+        onClose={() => setConfirmRevokeOpen(false)}
+        onConfirm={handleConfirmRevoke}
+        title="Revoke public invoice link"
+        description="Anyone with the current link will immediately lose read access to this invoice. You can generate a fresh link at any time."
+        confirmLabel="Revoke Link"
+        variant="danger"
+        loading={isWorking}
+      />
+    </>
   );
 }

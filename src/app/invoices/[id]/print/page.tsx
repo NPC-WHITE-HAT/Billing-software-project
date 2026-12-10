@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentBusinessContext, getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -58,32 +59,62 @@ export default async function PrintInvoicePage({ params }: PageProps) {
     (businessContext.membership.role === "owner" ||
       businessContext.membership.role === "admin");
 
-  // 2. Fetch business details
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("*")
-    .eq("id", invoice.business_id)
-    .single();
+  // 2. Fetch business, settings, and branch details
+  const [{ data: business }, { data: businessSettings }, { data: branch }] =
+    await Promise.all([
+      supabase
+        .from("businesses")
+        .select("*")
+        .eq("id", invoice.business_id)
+        .single(),
+      supabase
+        .from("business_settings")
+        .select("tax_label")
+        .eq("business_id", invoice.business_id)
+        .maybeSingle(),
+      supabase
+        .from("branches")
+        .select("*")
+        .eq("id", invoice.branch_id || "")
+        .maybeSingle(),
+    ]);
 
-  // 3. Fetch branch
-  const { data: branch } = await supabase
-    .from("branches")
-    .select("*")
-    .eq("id", invoice.branch_id || "")
-    .maybeSingle();
-
+  const currency = business?.currency || "INR";
+  const timezone = business?.timezone || undefined;
+  const taxLabel = businessSettings?.tax_label || "GST";
   const primaryPayment = payments[0];
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 print:bg-white print:text-black py-8 px-4 flex flex-col items-center">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] print:bg-white print:text-black py-8 px-4 flex flex-col items-center">
       {/* Top action bar (hidden on print) */}
-      <div className="w-full max-w-2xl mb-6 flex items-center justify-between print:hidden">
-        <a
-          href="/billing"
-          className="text-xs font-semibold text-slate-600 hover:text-slate-900 transition"
-        >
-          &larr; Back to Billing POS
-        </a>
+      <div className="w-full max-w-2xl mb-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[var(--slate-secondary)]">
+          <Link href="/billing" className="hover:text-[var(--foreground)] transition">
+            &larr; Billing POS
+          </Link>
+          <span className="text-[var(--border-strong)]">|</span>
+          <Link href="/dashboard" className="hover:text-[var(--foreground)] transition">
+            Dashboard
+          </Link>
+          <span className="text-[var(--border-strong)]">|</span>
+          <Link href="/reports" className="hover:text-[var(--foreground)] transition">
+            Reports
+          </Link>
+          {(invoice.customer_phone_snapshot || invoice.customer_name_snapshot) && (
+            <>
+              <span className="text-[var(--border-strong)]">|</span>
+              <Link
+                href={`/customers?q=${encodeURIComponent(
+                  invoice.customer_phone_snapshot ||
+                    invoice.customer_name_snapshot
+                )}`}
+                className="hover:text-[var(--foreground)] transition"
+              >
+                Customer
+              </Link>
+            </>
+          )}
+        </div>
         <PrintButton />
       </div>
 
@@ -96,11 +127,11 @@ export default async function PrintInvoicePage({ params }: PageProps) {
       {/* Printable Invoice Container */}
       <div
         id="printable-invoice"
-        className="w-full max-w-2xl bg-white border border-slate-300 print:border-none p-8 rounded-2xl shadow-lg print:shadow-none print:p-0"
+        className="w-full max-w-2xl bg-white border border-slate-300 print:border-none p-5 sm:p-8 rounded-2xl shadow-lg print:shadow-none print:p-0"
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-300 pb-6">
-          <div>
+        <div className="flex flex-col gap-4 border-b border-slate-300 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
             <h1 className="text-2xl font-black tracking-tight text-slate-900">
               {business?.name || "Retail Store"}
             </h1>
@@ -123,15 +154,15 @@ export default async function PrintInvoicePage({ params }: PageProps) {
             )}
           </div>
 
-          <div className="text-right">
-            <span className="inline-block px-3 py-1 rounded-md bg-slate-900 text-white print:bg-black text-xs font-bold uppercase tracking-wider">
+          <div className="sm:text-right">
+            <span className="inline-block px-3 py-1 rounded-md bg-[#111322] text-white print:bg-black text-xs font-bold uppercase tracking-wider">
               Invoice
             </span>
-            <div className="mt-2 font-mono font-bold text-sm text-slate-900">
+            <div className="mt-2 font-mono font-bold text-sm text-[#7C3AED] print:text-slate-900">
               {invoice.invoice_number}
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
-              Date: {formatDate(invoice.created_at)}
+              Date: {formatDate(invoice.created_at, timezone)}
             </div>
             <div className="text-xs text-slate-500">
               Status: <span className="font-semibold uppercase text-emerald-700">{invoice.payment_status}</span>
@@ -154,7 +185,7 @@ export default async function PrintInvoicePage({ params }: PageProps) {
               </div>
             )}
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <span className="font-semibold text-slate-500 uppercase tracking-wider block mb-0.5">
               Payment Details:
             </span>
@@ -170,8 +201,8 @@ export default async function PrintInvoicePage({ params }: PageProps) {
         </div>
 
         {/* Items Table */}
-        <div className="py-4">
-          <table className="w-full text-left text-xs">
+        <div className="py-4 overflow-x-auto print:overflow-visible">
+          <table className="w-full min-w-[480px] text-left text-xs print:min-w-0">
             <thead>
               <tr className="border-b-2 border-slate-900 text-[11px] uppercase tracking-wider font-bold text-slate-800">
                 <th className="py-2 w-8">#</th>
@@ -196,10 +227,10 @@ export default async function PrintInvoicePage({ params }: PageProps) {
                     {item.quantity}
                   </td>
                   <td className="py-2.5 text-right font-mono">
-                    {formatCurrency(item.unit_price)}
+                    {formatCurrency(item.unit_price, currency)}
                   </td>
                   <td className="py-2.5 text-right font-mono font-bold text-slate-900">
-                    {formatCurrency(item.total_price)}
+                    {formatCurrency(item.total_price, currency)}
                   </td>
                 </tr>
               ))}
@@ -209,11 +240,11 @@ export default async function PrintInvoicePage({ params }: PageProps) {
 
         {/* Totals Section */}
         <div className="border-t-2 border-slate-900 pt-4 flex justify-end">
-          <div className="w-64 space-y-1.5 text-xs text-slate-700">
+          <div className="w-full max-w-full space-y-1.5 text-xs text-slate-700 sm:w-64">
             <div className="flex justify-between">
               <span>Subtotal:</span>
               <span className="font-mono font-semibold">
-                {formatCurrency(invoice.subtotal)}
+                {formatCurrency(invoice.subtotal, currency)}
               </span>
             </div>
 
@@ -221,16 +252,16 @@ export default async function PrintInvoicePage({ params }: PageProps) {
               <div className="flex justify-between text-emerald-700">
                 <span>Discount Applied:</span>
                 <span className="font-mono font-semibold">
-                  - {formatCurrency(invoice.discount_amount)}
+                  - {formatCurrency(invoice.discount_amount, currency)}
                 </span>
               </div>
             )}
 
             {invoice.tax_amount > 0 && (
               <div className="flex justify-between text-slate-600">
-                <span>GST ({invoice.tax_rate}%):</span>
+                <span>{taxLabel} ({invoice.tax_rate}%):</span>
                 <span className="font-mono font-semibold">
-                  + {formatCurrency(invoice.tax_amount)}
+                  + {formatCurrency(invoice.tax_amount, currency)}
                 </span>
               </div>
             )}
@@ -238,7 +269,7 @@ export default async function PrintInvoicePage({ params }: PageProps) {
             <div className="border-t border-slate-300 pt-2 flex justify-between items-baseline text-sm font-bold text-slate-900">
               <span>Grand Total:</span>
               <span className="text-lg font-black font-mono">
-                {formatCurrency(invoice.grand_total)}
+                {formatCurrency(invoice.grand_total, currency)}
               </span>
             </div>
           </div>

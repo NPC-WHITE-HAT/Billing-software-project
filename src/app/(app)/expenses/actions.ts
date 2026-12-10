@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateExpensePaths } from "@/lib/revalidation";
 
 export interface ExpenseFormData {
   category: string;
@@ -38,8 +38,7 @@ export async function createExpense(data: ExpenseFormData) {
 
   if (error) return { error: error.message };
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
+  revalidateExpensePaths();
   return { success: true };
 }
 
@@ -71,8 +70,7 @@ export async function updateExpense(id: string, data: ExpenseFormData) {
 
   if (error) return { error: error.message };
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
+  revalidateExpensePaths();
   return { success: true };
 }
 
@@ -89,7 +87,6 @@ export async function deleteExpense(id: string) {
 
   if (error) return { error: error.message };
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
+  revalidateExpensePaths();
   return { success: true };
 }

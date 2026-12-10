@@ -1,11 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Truck, Edit2, Phone, Mail, MapPin, AlertCircle } from "lucide-react";
+import {
+  Plus,
+  Truck,
+  Edit2,
+  Phone,
+  Mail,
+  MapPin,
+  AlertCircle,
+  ShoppingBag,
+} from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { createSupplier, updateSupplier } from "./actions";
-import { Card, CardContent } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -49,6 +59,8 @@ interface Props {
   initialSuppliers: SupplierRow[];
   currency: string;
   migrationPending?: boolean;
+  initialSearch?: string;
+  initialAction?: string;
 }
 
 const PAGE_SIZE = 20;
@@ -57,17 +69,21 @@ export default function SuppliersView({
   initialSuppliers,
   currency,
   migrationPending,
+  initialSearch = "",
+  initialAction,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("all");
   const [page, setPage] = useState(1);
 
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(
+    () => initialAction === "new" && !migrationPending
+  );
   const [editing, setEditing] = useState<SupplierRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -168,7 +184,7 @@ export default function SuppliersView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {migrationPending && (
         <div
           role="alert"
@@ -186,49 +202,47 @@ export default function SuppliersView({
         title="Suppliers"
         description="Manage vendors, contact details, purchase volume, and payable balances"
         actions={
-          <Button
-            variant="primary"
-            onClick={openNew}
-            disabled={migrationPending}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Add Supplier
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/purchases"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              <ShoppingBag className="h-3.5 w-3.5 text-[var(--brand-text)]" />
+              Purchases
+            </Link>
+            <Button
+              variant="primary"
+              onClick={openNew}
+              disabled={migrationPending}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              Add Supplier
+            </Button>
+          </div>
         }
       />
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-              Total Suppliers
-            </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
-              {initialSuppliers.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-              Active Vendors
-            </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
-              {initialSuppliers.filter((s) => s.status === "active").length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-              Outstanding Payables
-            </p>
-            <p className="mt-2 font-mono text-2xl font-semibold text-[#D97706] tabular-nums">
-              {formatCurrency(totalPayable, currency)}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Total Suppliers"
+          value={initialSuppliers.length}
+          tone="neutral"
+          icon={<Truck className="h-4 w-4" />}
+        />
+        <StatCard
+          label="Active Vendors"
+          value={initialSuppliers.filter((s) => s.status === "active").length}
+          tone="success"
+        />
+        <StatCard
+          label="Outstanding Payables"
+          value={formatCurrency(totalPayable, currency)}
+          tone="warning"
+          valueClassName="text-[#D97706]"
+          actionLabel="Purchases"
+          actionHref="/purchases"
+        />
       </div>
 
       {/* Filters */}
@@ -330,9 +344,12 @@ export default function SuppliersView({
                     <div className="font-mono font-medium text-[var(--foreground)]">
                       {formatCurrency(s.total_purchased, currency)}
                     </div>
-                    <div className="text-xs text-[var(--slate-secondary)]">
+                    <Link
+                      href={`/purchases?q=${encodeURIComponent(s.name)}`}
+                      className="text-xs text-[var(--brand-text)] hover:underline"
+                    >
                       {s.purchase_count} orders
-                    </div>
+                    </Link>
                   </TableCell>
                   <TableCell className="font-mono font-semibold tabular-nums">
                     <span
@@ -354,14 +371,26 @@ export default function SuppliersView({
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEdit(s)}
-                      leftIcon={<Edit2 className="h-3.5 w-3.5" />}
-                    >
-                      Edit
-                    </Button>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {s.status === "active" && !migrationPending && (
+                        <Link
+                          href={`/purchases?action=new&supplierId=${encodeURIComponent(s.id)}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+                          title={`Create purchase order for ${s.name}`}
+                        >
+                          <ShoppingBag className="h-3.5 w-3.5 text-[#16A34A]" />
+                          New PO
+                        </Link>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEdit(s)}
+                        leftIcon={<Edit2 className="h-3.5 w-3.5" />}
+                      >
+                        Edit
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

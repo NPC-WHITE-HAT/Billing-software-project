@@ -29,6 +29,9 @@ function createTsLoader(sharedMocks = {}) {
       if (specifier === "@/lib/categories/registry" || specifier === "./categories/registry") {
         return load("src/lib/categories/registry.ts");
       }
+      if (specifier === "@/lib/revalidation") {
+        return load("src/lib/revalidation.ts", extraMocks);
+      }
       if (specifier.startsWith("./") && relativePath.includes("src/lib/")) {
         const resolved = path.join(path.dirname(relativePath), `${specifier}.ts`).replace(/\\/g, "/");
         if (fs.existsSync(path.join(projectRoot, resolved))) {
@@ -49,7 +52,7 @@ function createTsLoader(sharedMocks = {}) {
   return { load };
 }
 
-const EXPECTED_SLUGS = [
+const LEGACY_13_SLUGS = [
   "clothing_apparel",
   "footwear_shoes",
   "grocery_general",
@@ -65,17 +68,34 @@ const EXPECTED_SLUGS = [
   "other_retail",
 ];
 
-test("Category registry contains exact 13 unique categories without separate Watches category", () => {
+const EXPECTED_SLUGS = [
+  "clothing_apparel",
+  "footwear_shoes",
+  "grocery_general",
+  "electronics_mobiles_watches",
+  "jewelry_precious_metals",
+  "cosmetics_beauty",
+  "restaurant_cafe",
+  "furniture",
+  "hardware_electrical",
+  "bakery",
+  "pharmacy",
+  "dental_clinic",
+  "wholesale_distribution",
+  "other_retail",
+];
+
+test("Category registry contains exact 14 unique categories without separate Watches category", () => {
   const { load } = createTsLoader();
   const registry = load("src/lib/categories/registry.ts");
 
-  assert.equal(registry.BUSINESS_CATEGORY_REGISTRY.length, 13);
+  assert.equal(registry.BUSINESS_CATEGORY_REGISTRY.length, 14);
   assert.deepEqual([...registry.BUSINESS_CATEGORY_SLUGS], EXPECTED_SLUGS);
 
   const uniqueSlugs = new Set(registry.BUSINESS_CATEGORY_REGISTRY.map((c) => c.slug));
   const uniqueNames = new Set(registry.BUSINESS_CATEGORY_REGISTRY.map((c) => c.displayName));
-  assert.equal(uniqueSlugs.size, 13);
-  assert.equal(uniqueNames.size, 13);
+  assert.equal(uniqueSlugs.size, 14);
+  assert.equal(uniqueNames.size, 14);
 
   assert.equal(
     registry.BUSINESS_CATEGORY_REGISTRY.some((c) => c.slug === "watches" || c.displayName === "Watches"),
@@ -116,7 +136,16 @@ test("Legacy clothing and historical category names resolve cleanly with backwar
   assert.equal(legacyClothing.displayName, "Clothing & Apparel");
   assert.deepEqual(
     legacyClothing.defaultStarterProductCategories.map((c) => c.name),
-    ["Men's Wear", "Women's Wear", "Kids Wear", "Accessories", "General / Miscellaneous"]
+    [
+      "Men's Wear",
+      "Women's Wear",
+      "Kids Wear",
+      "T-Shirts",
+      "Shirts",
+      "Jeans",
+      "Accessories",
+      "Footwear",
+    ]
   );
 
   assert.equal(
@@ -222,7 +251,7 @@ test("getCurrentBusinessContext preserves legacy Retail / Clothing tenants befor
   assert.equal(ctx.settings.invoicePrefix, "VES");
 });
 
-test("createBusinessOnboarding validates all 13 categories, enforces auth, and rejects invalid slugs", async () => {
+test("createBusinessOnboarding validates all 14 categories, enforces auth, and rejects invalid slugs", async () => {
   const rpcCalls = [];
   let currentUser = { id: "auth-user-99", email: "shopkeeper@qelanto.test" };
 
@@ -277,7 +306,7 @@ test("createBusinessOnboarding validates all 13 categories, enforces auth, and r
     assert.equal("business_id" in lastCall.params, false);
     assert.equal("p_business_id" in lastCall.params, false);
   }
-  assert.equal(rpcCalls.length, 13);
+  assert.equal(rpcCalls.length, 14);
 
   // 2. Rejects invalid slug without calling RPC
   const invalidSlugRes = await createBusinessOnboarding({
@@ -286,7 +315,7 @@ test("createBusinessOnboarding validates all 13 categories, enforces auth, and r
     phone: "9876543210",
   });
   assert.match(invalidSlugRes.error, /valid business category/i);
-  assert.equal(rpcCalls.length, 13);
+  assert.equal(rpcCalls.length, 14);
 
   // 3. Rejects unauthenticated user
   currentUser = null;
@@ -296,7 +325,7 @@ test("createBusinessOnboarding validates all 13 categories, enforces auth, and r
     phone: "9876543210",
   });
   assert.match(unauthRes.error, /Authentication required/i);
-  assert.equal(rpcCalls.length, 13);
+  assert.equal(rpcCalls.length, 14);
 });
 
 test("Legacy onboarding input ('Retail / Clothing') maps safely and prevents destructive migration SQL", async () => {
@@ -340,7 +369,7 @@ test("Legacy onboarding input ('Retail / Clothing') maps safely and prevents des
   );
   const sql = fs.readFileSync(migrationPath, "utf8");
 
-  for (const slug of EXPECTED_SLUGS) {
+  for (const slug of LEGACY_13_SLUGS) {
     assert.ok(sql.includes(`'${slug}'`), `Migration missing slug ${slug}`);
   }
   assert.ok(sql.includes("ON CONFLICT (business_id, name) DO NOTHING"));

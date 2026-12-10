@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -5,13 +6,22 @@ import { resolveBusinessCategory } from "@/lib/categories/registry";
 import { ErrorState, PageHeader } from "@/components/ui/states";
 import { Badge } from "@/components/ui/badge";
 import { CategoryIcon } from "@/components/categories/category-icon";
+import { isWhatsAppConfigured } from "@/lib/whatsapp/client";
 import PosTerminal from "./pos-terminal";
 
 export const metadata = {
   title: "POS / Billing | QELANTO",
 };
 
-export default async function BillingPage() {
+interface BillingPageProps {
+  searchParams?: Promise<{
+    customerId?: string;
+    productId?: string;
+  }>;
+}
+
+export default async function BillingPage({ searchParams }: BillingPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await getCurrentBusinessContext();
   if (!context) {
     redirect("/onboarding");
@@ -73,23 +83,50 @@ export default async function BillingPage() {
     };
   });
 
+  const whatsappConfigured = isWhatsAppConfigured();
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--foreground)] sm:text-2xl">
-            POS Terminal
-          </h1>
-          <p className="text-xs text-[var(--slate-secondary)] sm:text-sm">
-            {context.business.name} &bull;{" "}
-            {resolvedCategory.defaultDashboardConfig.terminalSubtitle}
-          </p>
-        </div>
-        <Badge variant="brand">
-          <CategoryIcon name={resolvedCategory.icon} className="h-3.5 w-3.5" />
-          <span>{resolvedCategory.displayName}</span>
-        </Badge>
-      </div>
+    <div className="min-w-0 space-y-4">
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span>POS Terminal</span>
+            <Badge variant="brand">
+              <CategoryIcon name={resolvedCategory.icon} className="h-3.5 w-3.5" />
+              <span>{resolvedCategory.displayName}</span>
+            </Badge>
+          </span>
+        }
+        description={`${context.business.name} • ${resolvedCategory.defaultDashboardConfig.terminalSubtitle}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/products"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Products
+            </Link>
+            <Link
+              href="/customers"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Customers
+            </Link>
+            <Link
+              href="/reports"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Invoices
+            </Link>
+            <Link
+              href="/settings"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Tax &amp; Rules
+            </Link>
+          </div>
+        }
+      />
 
       <PosTerminal
         initialProducts={formattedProducts}
@@ -98,6 +135,9 @@ export default async function BillingPage() {
         taxLabel={context.settings.taxLabel}
         currency={context.business.currency}
         allowNegativeStock={context.settings.allowNegativeStock}
+        whatsappConfigured={whatsappConfigured}
+        initialCustomerId={resolvedParams.customerId}
+        initialProductId={resolvedParams.productId}
       />
     </div>
   );

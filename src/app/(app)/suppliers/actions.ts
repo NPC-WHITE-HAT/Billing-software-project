@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateSupplierPaths } from "@/lib/revalidation";
 
 export interface SupplierFormData {
   name: string;
@@ -58,8 +58,7 @@ export async function createSupplier(data: SupplierFormData) {
     return { error: error?.message || "Failed to create supplier." };
   }
 
-  revalidatePath("/suppliers");
-  revalidatePath("/purchases");
+  revalidateSupplierPaths();
   return { success: true, supplier };
 }
 
@@ -97,7 +96,6 @@ export async function updateSupplier(id: string, data: SupplierFormData) {
     return { error: error?.message || "Failed to update supplier." };
   }
 
-  revalidatePath("/suppliers");
-  revalidatePath("/purchases");
+  revalidateSupplierPaths();
   return { success: true, supplier };
 }

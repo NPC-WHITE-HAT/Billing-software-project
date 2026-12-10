@@ -196,7 +196,7 @@ function CustomerFormInner({
             type="checkbox"
             checked={whatsappConsent}
             onChange={(e) => setWhatsappConsent(e.target.checked)}
-            className="h-4 w-4 rounded accent-[#2563EB] cursor-pointer"
+            className="h-4 w-4 rounded accent-[#7C3AED] cursor-pointer"
           />
         </label>
       </DialogContent>

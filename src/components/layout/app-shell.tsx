@@ -76,11 +76,11 @@ export function AppShell({
   }, []);
 
   return (
-    <div className="authenticated-ui flex min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="authenticated-ui flex min-h-screen w-full min-w-0 bg-[var(--background)] text-[var(--foreground)]">
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
-          "hidden shrink-0 border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 lg:sticky lg:top-0 lg:block lg:h-screen",
+          "hidden shrink-0 border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] transition-[width] duration-200 lg:sticky lg:top-0 lg:block lg:h-screen",
           collapsed ? "lg:w-[72px]" : "lg:w-64"
         )}
       >
@@ -98,7 +98,7 @@ export function AppShell({
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
         side="left"
-        className="p-0"
+        className="border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] p-0"
       >
         <Sidebar
           business={business}
@@ -118,8 +118,8 @@ export function AppShell({
           role={role}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+        <main className="w-full min-w-0 flex-1 p-4 sm:p-6">
+          <div className="mx-auto w-full min-w-0 max-w-[1440px]">{children}</div>
         </main>
       </div>
     </div>

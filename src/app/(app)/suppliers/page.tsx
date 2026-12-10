@@ -6,7 +6,17 @@ export const metadata = {
   title: "Suppliers | Qelanto Business OS",
 };
 
-export default async function SuppliersPage() {
+interface SuppliersPageProps {
+  searchParams?: Promise<{
+    q?: string;
+    action?: string;
+  }>;
+}
+
+export default async function SuppliersPage({
+  searchParams,
+}: SuppliersPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await requireBusinessContext("/suppliers");
   const supabase = await createClient();
   const businessId = context.business.id;
@@ -59,6 +69,8 @@ export default async function SuppliersPage() {
       initialSuppliers={rows}
       currency={context.business.currency}
       migrationPending={migrationPending}
+      initialSearch={resolvedParams.q || ""}
+      initialAction={resolvedParams.action}
     />
   );
 }

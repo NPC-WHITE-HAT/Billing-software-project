@@ -70,7 +70,7 @@ export function PageHeader({
   return (
     <div className={cn("space-y-2", className)}>
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-[var(--foreground)] sm:text-2xl">
             {title}
@@ -82,7 +82,9 @@ export function PageHeader({
           )}
         </div>
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:justify-end">
+            {actions}
+          </div>
         )}
       </div>
     </div>

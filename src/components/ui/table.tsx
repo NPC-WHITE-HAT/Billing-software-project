@@ -12,7 +12,7 @@ export function TableContainer({
   return (
     <div
       className={cn(
-        "w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]",
+        "w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]",
         className
       )}
       {...props}

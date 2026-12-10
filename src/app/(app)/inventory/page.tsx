@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,17 @@ export const metadata = {
   title: "Inventory | QELANTO",
 };
 
-export default async function InventoryPage() {
+interface InventoryPageProps {
+  searchParams?: Promise<{
+    q?: string;
+    tab?: string;
+  }>;
+}
+
+export default async function InventoryPage({
+  searchParams,
+}: InventoryPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await getCurrentBusinessContext();
   if (!context) {
     redirect("/onboarding");
@@ -69,10 +80,32 @@ export default async function InventoryPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Inventory & Stock Control"
         description="Track live stock levels, replenish inventory batches, and inspect automated movement trails"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/products"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Product Catalog
+            </Link>
+            <Link
+              href="/purchases?action=new"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Record Purchase
+            </Link>
+            <Link
+              href="/reports?tab=stock"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Stock Valuation
+            </Link>
+          </div>
+        }
       />
 
       <InventoryView
@@ -81,6 +114,8 @@ export default async function InventoryPage() {
         allowNegativeStock={context.settings.allowNegativeStock}
         userRole={context.membership.role}
         timezone={context.business.timezone}
+        initialSearch={resolvedParams.q || ""}
+        initialTab={resolvedParams.tab}
       />
     </div>
   );

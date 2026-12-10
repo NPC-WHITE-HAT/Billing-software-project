@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import CustomerDialog, { CustomerItem } from "./customer-dialog";
 import CustomerHistoryModal from "./customer-history-modal";
 import { bulkImportCustomers } from "./actions";
@@ -18,6 +19,7 @@ import {
   Mail,
   MapPin,
   FileSpreadsheet,
+  ReceiptText,
 } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
@@ -40,6 +42,7 @@ interface Props {
   businessName: string;
   currency?: string;
   timezone?: string;
+  initialSearch?: string;
 }
 
 const PAGE_SIZE = 20;
@@ -49,8 +52,9 @@ export default function CustomerTable({
   businessName,
   currency,
   timezone,
+  initialSearch = "",
 }: Props) {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [consentFilter, setConsentFilter] = useState("all");
   const [page, setPage] = useState(1);
 
@@ -101,10 +105,10 @@ export default function CustomerTable({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
           <SearchInput
             id="customers-search"
             aria-label="Search customers by name or phone"
@@ -134,7 +138,7 @@ export default function CustomerTable({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             variant="outline"
             onClick={() => setIsImportOpen(true)}
@@ -193,7 +197,7 @@ export default function CustomerTable({
                   <TableCell className="font-medium text-[var(--foreground)]">
                     {c.name}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-[#2563EB]">
+                  <TableCell className="font-mono text-xs text-[var(--brand-text)]">
                     <div className="flex items-center gap-1.5">
                       <Phone className="h-3.5 w-3.5 text-[var(--slate-secondary)]" />
                       <span>{c.phone}</span>
@@ -228,11 +232,19 @@ export default function CustomerTable({
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <Link
+                        href={`/billing?customerId=${encodeURIComponent(c.id)}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+                        title={`Bill ${c.name} in POS`}
+                      >
+                        <ReceiptText className="h-3.5 w-3.5 text-[var(--brand-text)]" />
+                        <span>Bill</span>
+                      </Link>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleOpenHistory(c)}
-                        leftIcon={<History className="h-3.5 w-3.5 text-[#2563EB]" />}
+                        leftIcon={<History className="h-3.5 w-3.5 text-[var(--brand-text)]" />}
                       >
                         History
                       </Button>
@@ -311,7 +323,7 @@ export default function CustomerTable({
             key: "phone",
             label: "Phone",
             render: (r) => (
-              <span className="font-mono text-[#2563EB]">{r.phone}</span>
+              <span className="font-mono text-[var(--brand-text)]">{r.phone}</span>
             ),
           },
           { key: "email", label: "Email", render: (r) => r.email || "-" },

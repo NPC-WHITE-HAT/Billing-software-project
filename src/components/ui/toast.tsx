@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:w-full sm:max-w-sm"
       >
         {items.map((item) => (
           <div
@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               "pointer-events-auto flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-lg",
               item.variant === "success" && "border-l-4 border-l-[#16A34A]",
               item.variant === "error" && "border-l-4 border-l-[#DC2626]",
-              item.variant === "info" && "border-l-4 border-l-[#2563EB]"
+              item.variant === "info" && "border-l-4 border-l-[#7C3AED]"
             )}
           >
             {item.variant === "success" && (
@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
             )}
             {item.variant === "info" && (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-text)]" />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-[var(--foreground)]">

@@ -11,12 +11,14 @@ import {
   ChevronDown,
   Settings,
   LogOut,
+  Search,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_BUSINESS_TIMEZONE } from "@/lib/categories/registry";
 import { useTheme } from "@/components/theme/theme-provider";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ui/states";
 import { createClient } from "@/lib/supabase/client";
+import { CommandPalette } from "./command-palette";
 
 interface TopbarProps {
   businessName: string;
@@ -68,6 +70,7 @@ export default function Topbar({
   const { isDark, toggleTheme } = useTheme();
   const [time, setTime] = useState<string>("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -75,6 +78,9 @@ export default function Topbar({
       if (e.key === "F2") {
         e.preventDefault();
         router.push("/billing");
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -137,9 +143,9 @@ export default function Topbar({
       .join("") || "Q";
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6">
+    <header className="sticky top-0 z-20 flex h-14 w-full min-w-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:gap-3 sm:px-6">
       {/* Left: Mobile Menu + Breadcrumbs + Business Pill */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {onOpenMobileMenu && (
           <button
             type="button"
@@ -166,8 +172,21 @@ export default function Topbar({
         </span>
       </div>
 
-      {/* Right: Clock + Theme Toggle + POS CTA + Profile Menu */}
+      {/* Right: Quick Command + Clock + Theme Toggle + POS CTA + Profile Menu */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          aria-label="Open quick navigation command menu"
+          className="hidden h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/60 px-2.5 text-xs text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] md:flex cursor-pointer"
+        >
+          <Search className="h-3.5 w-3.5" />
+          <span className="hidden lg:inline">Quick jump...</span>
+          <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px]">
+            Ctrl K
+          </kbd>
+        </button>
+
         {time && (
           <div className="hidden items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 font-mono text-xs text-[var(--slate-secondary)] xl:flex">
             <Clock className="h-3.5 w-3.5" />
@@ -191,11 +210,11 @@ export default function Topbar({
 
         <Link
           href="/billing"
-          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1D4ED8]"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#6D28D9]"
         >
           <ReceiptText className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">New Bill</span>
-          <kbd className="hidden rounded bg-blue-700 px-1 py-0.5 font-mono text-[10px] text-blue-100 md:inline">
+          <kbd className="hidden rounded bg-[#5B21B6] px-1 py-0.5 font-mono text-[10px] text-[#EDE9FE] md:inline">
             F2
           </kbd>
         </Link>
@@ -209,7 +228,7 @@ export default function Topbar({
             aria-haspopup="menu"
             className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-left transition-colors hover:bg-[var(--surface-muted)] cursor-pointer"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#101828] text-[11px] font-semibold text-white dark:bg-[#2563EB]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#292347] text-[11px] font-semibold text-[#F4F2FA] dark:bg-[#7C3AED]">
               {initials}
             </span>
             <ChevronDown className="h-3.5 w-3.5 text-[var(--slate-secondary)]" />
@@ -227,7 +246,7 @@ export default function Topbar({
                 <p className="truncate text-[11px] text-[var(--slate-secondary)]">
                   {user.email}
                 </p>
-                <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[#2563EB]">
+                <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--brand-text)]">
                   {role}
                 </p>
               </div>
@@ -253,6 +272,8 @@ export default function Topbar({
           )}
         </div>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </header>
   );
 }

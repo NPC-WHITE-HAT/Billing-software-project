@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -78,6 +79,10 @@ interface Props {
   timezone?: string;
   defaultTaxRate: number;
   migrationPending?: boolean;
+  initialSearch?: string;
+  initialAction?: string;
+  initialSupplierId?: string;
+  initialProductId?: string;
 }
 
 const PAGE_SIZE = 20;
@@ -90,24 +95,42 @@ export default function PurchasesView({
   timezone,
   defaultTaxRate,
   migrationPending,
+  initialSearch = "",
+  initialAction,
+  initialSupplierId,
+  initialProductId,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [paymentFilter, setPaymentFilter] = useState<
     "all" | "paid" | "partial" | "unpaid"
   >("all");
   const [page, setPage] = useState(1);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const canAutoOpenNew =
+    initialAction === "new" &&
+    !migrationPending &&
+    suppliers.length > 0 &&
+    products.length > 0;
+
+  const [createOpen, setCreateOpen] = useState(canAutoOpenNew);
   const [selectedPurchase, setSelectedPurchase] = useState<PurchaseRow | null>(
     null
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id || "");
+  const [supplierId, setSupplierId] = useState(() => {
+    if (
+      initialSupplierId &&
+      suppliers.some((s) => s.id === initialSupplierId)
+    ) {
+      return initialSupplierId;
+    }
+    return suppliers[0]?.id || "";
+  });
   const [purchaseDate, setPurchaseDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
@@ -117,7 +140,20 @@ export default function PurchasesView({
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<
     Array<{ productId: string; quantity: number; unitCost: number }>
-  >([]);
+  >(() => {
+    if (!canAutoOpenNew) return [];
+    const targetProduct =
+      (initialProductId && products.find((p) => p.id === initialProductId)) ||
+      products[0];
+    if (!targetProduct) return [];
+    return [
+      {
+        productId: targetProduct.id,
+        quantity: 1,
+        unitCost: Number(targetProduct.purchase_price || 0),
+      },
+    ];
+  });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -237,7 +273,7 @@ export default function PurchasesView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {migrationPending && (
         <div
           role="alert"
@@ -255,21 +291,46 @@ export default function PurchasesView({
         title="Purchases & Stock Intake"
         description="Record vendor purchases with automatic stock updates and atomic cancellation reversals"
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setError("");
-              setSupplierId(suppliers[0]?.id || "");
-              if (items.length === 0 && products.length > 0) addItemRow();
-              setCreateOpen(true);
-            }}
-            disabled={
-              migrationPending || suppliers.length === 0 || products.length === 0
-            }
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            New Purchase
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/suppliers"
+              className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Suppliers
+            </Link>
+            <Link
+              href="/inventory"
+              className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Inventory
+            </Link>
+            <Link
+              href="/reports?tab=purchases"
+              className="inline-flex h-9 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Payables Report
+            </Link>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setError("");
+                setSupplierId(
+                  (initialSupplierId &&
+                  suppliers.some((s) => s.id === initialSupplierId)
+                    ? initialSupplierId
+                    : suppliers[0]?.id) || ""
+                );
+                if (items.length === 0 && products.length > 0) addItemRow();
+                setCreateOpen(true);
+              }}
+              disabled={
+                migrationPending || suppliers.length === 0 || products.length === 0
+              }
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              New Purchase
+            </Button>
+          </div>
         }
       />
 
@@ -311,7 +372,26 @@ export default function PurchasesView({
           description={
             suppliers.length === 0
               ? "Add a supplier first before creating a purchase."
-              : "Click New Purchase to record stock intake."
+              : products.length === 0
+                ? "Add at least one active product before recording stock intake."
+                : "Click New Purchase to record stock intake."
+          }
+          action={
+            !migrationPending && suppliers.length === 0 ? (
+              <Link
+                href="/suppliers?action=new"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-xs font-medium text-white hover:bg-[#6D28D9]"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Supplier
+              </Link>
+            ) : !migrationPending && products.length === 0 ? (
+              <Link
+                href="/products?action=new"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-xs font-medium text-white hover:bg-[#6D28D9]"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Product
+              </Link>
+            ) : undefined
           }
         />
       ) : (
@@ -331,11 +411,16 @@ export default function PurchasesView({
             <TableBody>
               {paginated.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-mono font-semibold text-[#2563EB]">
+                  <TableCell className="font-mono font-semibold text-[var(--brand-text)]">
                     {p.purchase_number}
                   </TableCell>
                   <TableCell className="font-medium">
-                    {p.supplier_name}
+                    <Link
+                      href={`/suppliers?q=${encodeURIComponent(p.supplier_name)}`}
+                      className="hover:text-[var(--brand-text)] hover:underline"
+                    >
+                      {p.supplier_name}
+                    </Link>
                   </TableCell>
                   <TableCell className="text-xs text-[var(--slate-secondary)]">
                     {formatDate(p.purchase_date, timezone)}
@@ -440,7 +525,7 @@ export default function PurchasesView({
                 <button
                   type="button"
                   onClick={addItemRow}
-                  className="text-xs font-medium text-[#2563EB] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
                 >
                   + Add Product
                 </button>
@@ -450,7 +535,7 @@ export default function PurchasesView({
                   key={idx}
                   className="grid grid-cols-12 items-center gap-2"
                 >
-                  <div className="col-span-6">
+                  <div className="col-span-12 sm:col-span-6">
                     <Select
                       value={it.productId}
                       onChange={(e) => {
@@ -479,7 +564,7 @@ export default function PurchasesView({
                       ))}
                     </Select>
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-4 sm:col-span-2">
                     <Input
                       type="number"
                       min={1}
@@ -500,7 +585,7 @@ export default function PurchasesView({
                       className="font-mono tabular-nums"
                     />
                   </div>
-                  <div className="col-span-3">
+                  <div className="col-span-6 sm:col-span-3">
                     <Input
                       type="number"
                       min={0}
@@ -522,7 +607,7 @@ export default function PurchasesView({
                       className="font-mono tabular-nums"
                     />
                   </div>
-                  <div className="col-span-1 flex justify-end">
+                  <div className="col-span-2 flex justify-end sm:col-span-1">
                     <button
                       type="button"
                       onClick={() =>

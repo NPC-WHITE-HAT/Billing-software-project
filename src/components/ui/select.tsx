@@ -17,7 +17,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           ref={ref}
           className={cn(
             "flex h-9 w-full appearance-none rounded-lg border bg-[var(--surface)] pl-3 pr-8 py-1.5 text-sm text-[var(--foreground)]",
-            "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 focus-visible:border-[#2563EB]",
+            "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/30 focus-visible:border-[#7C3AED]",
             "disabled:cursor-not-allowed disabled:opacity-50",
             error
               ? "border-[#DC2626] focus-visible:border-[#DC2626] focus-visible:ring-[#DC2626]/30"

@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentBusinessContext } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidatePurchasePaths } from "@/lib/revalidation";
 
 export interface PurchaseItemInput {
   productId: string;
@@ -51,11 +51,7 @@ export async function createPurchase(input: CreatePurchaseInput) {
     return { error: error?.message || "Failed to record purchase." };
   }
 
-  revalidatePath("/purchases");
-  revalidatePath("/suppliers");
-  revalidatePath("/products");
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
+  revalidatePurchasePaths();
   return { success: true, data };
 }
 
@@ -99,8 +95,7 @@ export async function updatePurchasePayment(purchaseId: string, amountPaid: numb
 
   if (error) return { error: error.message };
 
-  revalidatePath("/purchases");
-  revalidatePath("/suppliers");
+  revalidatePurchasePaths();
   return { success: true };
 }
 
@@ -118,10 +113,6 @@ export async function cancelPurchase(purchaseId: string) {
     return { error: error?.message || "Failed to cancel purchase." };
   }
 
-  revalidatePath("/purchases");
-  revalidatePath("/suppliers");
-  revalidatePath("/products");
-  revalidatePath("/inventory");
-  revalidatePath("/dashboard");
+  revalidatePurchasePaths();
   return { success: true };
 }

@@ -114,7 +114,7 @@ export default function RegisterPage() {
           </p>
           <Link
             href="/login"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white transition-colors hover:bg-[#1D4ED8]"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#7C3AED] px-4 text-sm font-medium text-white transition-colors hover:bg-[#6D28D9]"
           >
             Return to login
             <ArrowRight className="h-4 w-4" />
@@ -219,7 +219,7 @@ export default function RegisterPage() {
               Already have an account?{" "}
               <Link
                 href="/login"
-                className="font-semibold text-[#2563EB] hover:underline"
+                className="font-semibold text-[var(--brand-text)] hover:underline"
               >
                 Sign in
               </Link>

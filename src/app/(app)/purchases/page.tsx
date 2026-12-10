@@ -6,7 +6,19 @@ export const metadata = {
   title: "Purchases | Qelanto Business OS",
 };
 
-export default async function PurchasesPage() {
+interface PurchasesPageProps {
+  searchParams?: Promise<{
+    q?: string;
+    action?: string;
+    supplierId?: string;
+    productId?: string;
+  }>;
+}
+
+export default async function PurchasesPage({
+  searchParams,
+}: PurchasesPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await requireBusinessContext("/purchases");
   const supabase = await createClient();
   const businessId = context.business.id;
@@ -87,6 +99,10 @@ export default async function PurchasesPage() {
       timezone={context.business.timezone}
       defaultTaxRate={context.settings.taxRate}
       migrationPending={migrationPending}
+      initialSearch={resolvedParams.q || ""}
+      initialAction={resolvedParams.action}
+      initialSupplierId={resolvedParams.supplierId}
+      initialProductId={resolvedParams.productId}
     />
   );
 }

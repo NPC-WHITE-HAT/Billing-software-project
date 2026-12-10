@@ -53,6 +53,9 @@ interface Props {
   taxLabel: string;
   currency?: string;
   allowNegativeStock: boolean;
+  whatsappConfigured?: boolean;
+  initialCustomerId?: string;
+  initialProductId?: string;
 }
 
 export default function PosTerminal({
@@ -62,6 +65,9 @@ export default function PosTerminal({
   taxLabel,
   currency = "INR",
   allowNegativeStock,
+  whatsappConfigured = false,
+  initialCustomerId,
+  initialProductId,
 }: Props) {
   const { toast } = useToast();
   const [products] = useState<PosProduct[]>(initialProducts);
@@ -70,11 +76,31 @@ export default function PosTerminal({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    if (!initialProductId) return [];
+    const target = initialProducts.find((p) => p.id === initialProductId);
+    if (!target) return [];
+    if (!allowNegativeStock && target.stock_quantity <= 0) return [];
+    return [
+      {
+        productId: target.id,
+        name: target.name,
+        sku: target.sku,
+        quantity: 1,
+        unitPrice: target.selling_price,
+        stockAvailable: target.stock_quantity,
+      },
+    ];
+  });
   const [discountAmount, setDiscountAmount] = useState<string>("0");
   const [notes, setNotes] = useState("");
 
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(() => {
+    if (!initialCustomerId) return "";
+    return initialCustomers.some((c) => c.id === initialCustomerId)
+      ? initialCustomerId
+      : "";
+  });
   const [walkinName, setWalkinName] = useState("Walk-in Customer");
   const [walkinPhone, setWalkinPhone] = useState("");
   const [isNewCustomerOpen, setIsNewCustomerOpen] = useState(false);
@@ -92,7 +118,8 @@ export default function PosTerminal({
     grandTotal: number;
     customerName: string;
     customerPhone: string;
-    hasConsent: boolean;
+    hasWhatsappConsent: boolean;
+    hasCustomerRecord: boolean;
     items: Array<{ name: string; quantity: number; lineTotal: number }>;
   } | null>(null);
 
@@ -300,7 +327,8 @@ export default function PosTerminal({
         grandTotal: res.grandTotal!,
         customerName: custName,
         customerPhone: cleanPhone,
-        hasConsent,
+        hasWhatsappConsent: hasConsent,
+        hasCustomerRecord: Boolean(selectedCustomer),
         items: cart.map((i) => ({
           name: i.name,
           quantity: i.quantity,
@@ -319,11 +347,11 @@ export default function PosTerminal({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 xl:h-[calc(100dvh-10.5rem)] xl:min-h-[36rem] xl:grid-cols-12">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
       {/* Mobile Sticky Cart Summary */}
       <a
         href="#pos-current-sale"
-        className="sticky top-14 z-10 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-[#2563EB] px-4 py-2.5 text-white shadow-sm xl:hidden"
+        className="sticky top-14 z-10 flex min-h-12 items-center justify-between gap-3 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-white shadow-sm lg:hidden"
         aria-label={`View cart with ${cart.length} items, total ${formatCurrency(grandTotal, currency)}`}
       >
         <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -339,9 +367,9 @@ export default function PosTerminal({
       {/* LEFT COLUMN: Product Catalog (7 cols) */}
       <section
         aria-label="Product catalog"
-        className="flex h-[min(62dvh,560px)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xs xl:col-span-7 xl:h-auto xl:min-h-0"
+        className="flex h-[min(62dvh,560px)] min-h-[380px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xs lg:col-span-7 lg:h-[calc(100dvh-11.5rem)] lg:max-h-[760px] lg:min-h-[400px]"
       >
-        <div className="space-y-3 border-b border-[var(--border)] p-4">
+        <div className="min-w-0 space-y-3 border-b border-[var(--border)] p-4">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--slate-secondary)]"
@@ -357,21 +385,21 @@ export default function PosTerminal({
               onKeyDown={handleSearchKeyDown}
               placeholder="Search products by name, SKU, or scan barcode... (F2)"
               aria-label="Search products by name, SKU, or barcode"
-              className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-12 text-sm text-[var(--foreground)] placeholder:text-[var(--slate-secondary)] focus:border-[#2563EB] focus:bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+              className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] pl-9 pr-12 text-sm text-[var(--foreground)] placeholder:text-[var(--slate-secondary)] focus:border-[#7C3AED] focus:bg-[var(--surface)] focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/20"
             />
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--slate-secondary)]">
               F2
             </kbd>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
+          <div className="flex w-full max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
               className={cn(
                 "shrink-0 rounded-lg border px-3 py-1.5 font-medium transition-colors cursor-pointer",
                 selectedCategory === "all"
-                  ? "border-[#2563EB] bg-[#2563EB] text-white"
+                  ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                   : "border-[var(--border)] bg-[var(--surface)] text-[var(--slate-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
               )}
             >
@@ -385,7 +413,7 @@ export default function PosTerminal({
                 className={cn(
                   "shrink-0 rounded-lg border px-3 py-1.5 font-medium transition-colors cursor-pointer",
                   selectedCategory === c.id
-                    ? "border-[#2563EB] bg-[#2563EB] text-white"
+                    ? "border-[#7C3AED] bg-[#7C3AED] text-white"
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--slate-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
                 )}
               >
@@ -421,10 +449,10 @@ export default function PosTerminal({
                     disabled={!allowNegativeStock && isOutOfStock}
                     onClick={() => addToCart(p)}
                     className={cn(
-                      "group relative flex min-h-28 flex-col justify-between rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]",
+                      "group relative flex min-h-28 flex-col justify-between rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]",
                       inCart
-                        ? "border-[#2563EB] bg-[var(--brand-subtle)]"
-                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[#2563EB]/40 hover:bg-[var(--surface-hover)]",
+                        ? "border-[#7C3AED] bg-[var(--brand-subtle)]"
+                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[#7C3AED]/40 hover:bg-[var(--surface-hover)]",
                       !allowNegativeStock && isOutOfStock
                         ? "cursor-not-allowed opacity-55"
                         : "cursor-pointer"
@@ -432,7 +460,7 @@ export default function PosTerminal({
                   >
                     {inCart && (
                       <span
-                        className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2563EB] px-1.5 font-mono text-[11px] font-bold text-white"
+                        className="absolute right-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#7C3AED] px-1.5 font-mono text-[11px] font-bold text-white"
                         aria-label={`${inCart.quantity} in cart`}
                       >
                         {inCart.quantity}
@@ -481,18 +509,18 @@ export default function PosTerminal({
       <section
         id="pos-current-sale"
         aria-label="Current sale"
-        className="scroll-mt-4 flex h-[min(78dvh,720px)] min-h-[560px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xs xl:sticky xl:top-4 xl:col-span-5 xl:h-full xl:min-h-0"
+        className="scroll-mt-4 flex min-h-[460px] min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xs lg:sticky lg:top-[4.5rem] lg:col-span-5 lg:h-[calc(100dvh-11.5rem)] lg:max-h-[760px] lg:min-h-[400px]"
       >
         {/* Customer Selector */}
         <div className="shrink-0 border-b border-[var(--border)] bg-[var(--surface-muted)]/60 p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--slate-secondary)]">
-              <User className="h-3.5 w-3.5 text-[#2563EB]" /> Customer
+              <User className="h-3.5 w-3.5 text-[var(--brand-text)]" /> Customer
             </span>
             <button
               type="button"
               onClick={() => setIsNewCustomerOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#2563EB] transition-colors hover:bg-[var(--brand-subtle)] cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--brand-text)] transition-colors hover:bg-[var(--brand-subtle)] cursor-pointer"
             >
               <UserPlus className="h-3.5 w-3.5" /> New Customer
             </button>
@@ -516,7 +544,7 @@ export default function PosTerminal({
 
             {!selectedCustomer ? (
               <div className="space-y-1.5">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   <Input
                     id="pos-walkin-name"
                     name="walkinName"
@@ -651,7 +679,7 @@ export default function PosTerminal({
                           )
                         }
                         aria-label={`${item.name} quantity`}
-                        className="h-7 w-12 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] text-center font-mono text-xs font-semibold text-[var(--foreground)] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                        className="h-7 w-12 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] text-center font-mono text-xs font-semibold text-[var(--foreground)] tabular-nums focus:border-[#7C3AED] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -714,7 +742,7 @@ export default function PosTerminal({
                 value={discountAmount}
                 onChange={(e) => setDiscountAmount(e.target.value)}
                 aria-label="Discount amount"
-                className="h-7 w-24 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-right font-mono text-xs text-[var(--foreground)] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                className="h-7 w-24 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-right font-mono text-xs text-[var(--foreground)] tabular-nums focus:border-[#7C3AED] focus:outline-none"
               />
             </div>
 
@@ -757,7 +785,7 @@ export default function PosTerminal({
                   className={cn(
                     "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-medium transition-colors cursor-pointer",
                     paymentMethod === id
-                      ? "border-[#2563EB] bg-[var(--brand-subtle)] text-[#2563EB]"
+                      ? "border-[#7C3AED] bg-[var(--brand-subtle)] text-[var(--brand-text)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--slate-secondary)] hover:text-[var(--foreground)]"
                   )}
                 >
@@ -781,7 +809,7 @@ export default function PosTerminal({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={clearCart}
@@ -792,7 +820,7 @@ export default function PosTerminal({
             <Button
               variant="primary"
               size="lg"
-              className="flex-1 font-semibold tabular-nums"
+              className="min-w-0 flex-1 font-semibold tabular-nums"
               disabled={cart.length === 0}
               loading={isSubmitting}
               onClick={handleCheckout}
@@ -813,7 +841,9 @@ export default function PosTerminal({
           currency={currency}
           customerName={completedInvoice.customerName}
           customerPhone={completedInvoice.customerPhone}
-          hasWhatsappConsent={completedInvoice.hasConsent}
+          hasWhatsappConsent={completedInvoice.hasWhatsappConsent}
+          hasCustomerRecord={completedInvoice.hasCustomerRecord}
+          whatsappConfigured={whatsappConfigured}
           items={completedInvoice.items}
         />
       )}

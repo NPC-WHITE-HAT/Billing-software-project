@@ -1,14 +1,27 @@
+import Link from "next/link";
 import { requireBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { resolveBusinessCategory } from "@/lib/categories/registry";
 import { PageHeader, ErrorState } from "@/components/ui/states";
+import { getBusinessCategories } from "./category-actions";
 import ProductTable from "./product-table";
 
 export const metadata = {
   title: "Products | QELANTO",
 };
 
-export default async function ProductsPage() {
+interface ProductsPageProps {
+  searchParams?: Promise<{
+    q?: string;
+    action?: string;
+    categoryId?: string;
+  }>;
+}
+
+export default async function ProductsPage({
+  searchParams,
+}: ProductsPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await requireBusinessContext("/products");
 
   const supabase = await createClient();
@@ -18,13 +31,9 @@ export default async function ProductsPage() {
     category: context.business.category,
   });
 
-  const [{ data: categories }, { data: products, error: productsError }] =
+  const [{ categories, error: categoriesError }, { data: products, error: productsError }] =
     await Promise.all([
-      supabase
-        .from("categories")
-        .select("id, name")
-        .eq("business_id", businessId)
-        .order("name", { ascending: true }),
+      getBusinessCategories(),
       supabase
         .from("products")
         .select(
@@ -35,7 +44,8 @@ export default async function ProductsPage() {
         .order("name", { ascending: true }),
     ]);
 
-  if (productsError) {
+  if (productsError || categoriesError) {
+    const loadMessage = productsError?.message || categoriesError;
     return (
       <div className="space-y-6">
         <PageHeader
@@ -45,8 +55,8 @@ export default async function ProductsPage() {
         <ErrorState
           title="Unable to load products"
           description={
-            process.env.NODE_ENV === "development"
-              ? productsError.message
+            process.env.NODE_ENV === "development" && loadMessage
+              ? loadMessage
               : "Please refresh the page or try again in a moment."
           }
         />
@@ -67,10 +77,32 @@ export default async function ProductsPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Products & Catalog"
         description={`Manage ${resolvedCategory.displayName.toLowerCase()} items, pricing, SKUs, and stock thresholds`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/inventory"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Stock Ledger
+            </Link>
+            <Link
+              href="/purchases?action=new"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Stock Intake
+            </Link>
+            <Link
+              href="/reports?tab=products"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Sales Report
+            </Link>
+          </div>
+        }
       />
 
       <ProductTable
@@ -79,6 +111,13 @@ export default async function ProductsPage() {
         businessName={context.business.name}
         currency={context.business.currency}
         categorySlug={context.business.categorySlug}
+        canManageCategories={
+          context.membership.role === "owner" ||
+          context.membership.role === "admin"
+        }
+        initialSearch={resolvedParams.q || ""}
+        initialAction={resolvedParams.action}
+        initialCategoryId={resolvedParams.categoryId}
       />
     </div>
   );

@@ -36,6 +36,9 @@ function createTsLoader(sharedMocks = {}) {
       if (specifier === "@/lib/import/schemas") {
         return load("src/lib/import/schemas.ts");
       }
+      if (specifier === "@/lib/revalidation") {
+        return load("src/lib/revalidation.ts", extraMocks);
+      }
       if (specifier.startsWith("./schemas")) {
         return load("src/lib/import/schemas.ts");
       }

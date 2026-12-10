@@ -6,7 +6,17 @@ export const metadata = {
   title: "Expenses | Qelanto Business OS",
 };
 
-export default async function ExpensesPage() {
+interface ExpensesPageProps {
+  searchParams?: Promise<{
+    q?: string;
+    action?: string;
+  }>;
+}
+
+export default async function ExpensesPage({
+  searchParams,
+}: ExpensesPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await requireBusinessContext("/expenses");
   const supabase = await createClient();
 
@@ -39,6 +49,8 @@ export default async function ExpensesPage() {
       currency={context.business.currency}
       timezone={context.business.timezone}
       migrationPending={migrationPending}
+      initialSearch={resolvedParams.q || ""}
+      initialAction={resolvedParams.action}
     />
   );
 }

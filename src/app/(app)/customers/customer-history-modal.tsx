@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { getCustomerInvoices } from "./actions";
 import { CustomerItem } from "./customer-dialog";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Loader2, Receipt, Clock, PackageCheck } from "lucide-react";
+import {
+  Loader2,
+  Receipt,
+  Clock,
+  PackageCheck,
+  Printer,
+  ReceiptText,
+  BarChart3,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
@@ -105,10 +114,29 @@ function CustomerHistoryInner({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+        <Link
+          href={`/billing?customerId=${encodeURIComponent(customer.id)}`}
+          onClick={onClose}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#6D28D9]"
+        >
+          <ReceiptText className="h-3.5 w-3.5" />
+          New Bill in POS
+        </Link>
+        <Link
+          href={`/reports?tab=sales&customerId=${encodeURIComponent(customer.id)}`}
+          onClick={onClose}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+        >
+          <BarChart3 className="h-3.5 w-3.5 text-[var(--brand-text)]" />
+          View in Reports
+        </Link>
+      </div>
+
       <DialogContent>
         {loading ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-[var(--slate-secondary)]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#2563EB]" />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--brand-text)]" />
             <span className="text-xs">Loading billing records...</span>
           </div>
         ) : invoices.length === 0 ? (
@@ -126,21 +154,34 @@ function CustomerHistoryInner({
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="font-mono text-sm font-semibold text-[#2563EB]">
+                    <Link
+                      href={`/invoices/${inv.id}/print`}
+                      className="font-mono text-sm font-semibold text-[var(--brand-text)] hover:underline"
+                    >
                       {inv.invoice_number}
-                    </div>
+                    </Link>
                     <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--slate-secondary)]">
                       <Clock className="h-3.5 w-3.5" />
                       <span>{formatDate(inv.created_at, timezone)}</span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-mono text-base font-semibold text-[var(--foreground)] tabular-nums">
-                      {formatCurrency(inv.grand_total, currency)}
+                  <div className="flex items-center gap-3 text-right">
+                    <div>
+                      <div className="font-mono text-base font-semibold text-[var(--foreground)] tabular-nums">
+                        {formatCurrency(inv.grand_total, currency)}
+                      </div>
+                      <Badge variant="success" className="mt-0.5 capitalize">
+                        {inv.payment_status}
+                      </Badge>
                     </div>
-                    <Badge variant="success" className="mt-0.5 capitalize">
-                      {inv.payment_status}
-                    </Badge>
+                    <Link
+                      href={`/invoices/${inv.id}/print`}
+                      title="View or Print Invoice"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      <span>Print</span>
+                    </Link>
                   </div>
                 </div>
 

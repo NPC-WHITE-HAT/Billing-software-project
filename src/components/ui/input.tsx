@@ -17,7 +17,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         className={cn(
           "flex h-9 w-full rounded-lg border bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)]",
           "placeholder:text-[var(--slate-secondary)]",
-          "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 focus-visible:border-[#2563EB]",
+          "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/30 focus-visible:border-[#7C3AED]",
           "disabled:cursor-not-allowed disabled:opacity-50",
           error
             ? "border-[#DC2626] focus-visible:border-[#DC2626] focus-visible:ring-[#DC2626]/30"
@@ -44,7 +44,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         className={cn(
           "flex min-h-[80px] w-full rounded-lg border bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]",
           "placeholder:text-[var(--slate-secondary)]",
-          "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/30 focus-visible:border-[#2563EB]",
+          "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]/30 focus-visible:border-[#7C3AED]",
           "disabled:cursor-not-allowed disabled:opacity-50",
           error
             ? "border-[#DC2626] focus-visible:border-[#DC2626] focus-visible:ring-[#DC2626]/30"

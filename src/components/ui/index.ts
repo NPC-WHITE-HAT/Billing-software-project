@@ -1,4 +1,5 @@
 export * from "./badge";
+export * from "./bar-chart";
 export * from "./button";
 export * from "./card";
 export * from "./dialog";
@@ -7,6 +8,7 @@ export * from "./input";
 export * from "./search-input";
 export * from "./select";
 export * from "./skeleton";
+export * from "./stat-card";
 export * from "./states";
 export * from "./table";
 export * from "./tabs";

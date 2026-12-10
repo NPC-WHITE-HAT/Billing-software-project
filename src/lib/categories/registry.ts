@@ -15,6 +15,7 @@ export const BUSINESS_CATEGORY_SLUGS = [
   "hardware_electrical",
   "bakery",
   "pharmacy",
+  "dental_clinic",
   "wholesale_distribution",
   "other_retail",
 ] as const;
@@ -28,6 +29,7 @@ export type BusinessCategoryIconName =
   | "Smartphone"
   | "Gem"
   | "Sparkles"
+  | "Stethoscope"
   | "UtensilsCrossed"
   | "Armchair"
   | "Wrench"
@@ -201,11 +203,14 @@ export const BUSINESS_CATEGORY_REGISTRY: readonly BusinessCategoryDefinition[] =
       { key: "hsn_code", label: "HSN Code", placeholder: "6205" },
     ],
     defaultStarterProductCategories: [
-      { name: "Men's Wear", description: "Shirts, Trousers, Jeans, Ethnic" },
-      { name: "Women's Wear", description: "Sarees, Kurtis, Tops, Dresses" },
+      { name: "Men's Wear", description: "Shirts, trousers, formal & ethnic apparel" },
+      { name: "Women's Wear", description: "Sarees, kurtis, tops & dresses" },
       { name: "Kids Wear", description: "Children apparel and sets" },
-      { name: "Accessories", description: "Belts, Wallets, Caps, Socks" },
-      { name: "General / Miscellaneous", description: "Uncategorized items" },
+      { name: "T-Shirts", description: "Polo, crew-neck & casual tees" },
+      { name: "Shirts", description: "Formal, casual & linen shirts" },
+      { name: "Jeans", description: "Denim trousers & casual pants" },
+      { name: "Accessories", description: "Belts, wallets, caps & socks" },
+      { name: "Footwear", description: "Casual, formal & ethnic footwear" },
     ],
     defaultIndustryModules: [
       "variants_matrix",
@@ -305,11 +310,13 @@ export const BUSINESS_CATEGORY_REGISTRY: readonly BusinessCategoryDefinition[] =
       { key: "brand", label: "Brand", placeholder: "Brand name" },
     ],
     defaultStarterProductCategories: [
-      { name: "Staples & Grains", description: "Rice, pulses, flour, oils & spices" },
-      { name: "Dairy & Beverages", description: "Milk, curd, tea, coffee & juices" },
-      { name: "Snacks & Packaged Food", description: "Biscuits, noodles & ready mixes" },
-      { name: "Household & Cleaning", description: "Detergents, soaps & home supplies" },
-      { name: "Personal Care", description: "Toiletries, grooming & daily care" },
+      { name: "Rice & Grains", description: "Rice, wheat, pulses, flours & staples" },
+      { name: "Dairy Products", description: "Milk, curd, butter, paneer & cheese" },
+      { name: "Beverages", description: "Tea, coffee, juices & soft drinks" },
+      { name: "Snacks", description: "Biscuits, namkeen, chips & ready snacks" },
+      { name: "Personal Care", description: "Soaps, shampoos, toothpaste & grooming" },
+      { name: "Household Items", description: "Detergents, cleaners, tissues & home essentials" },
+      { name: "Frozen Foods", description: "Ice creams, frozen vegetables & ready-to-cook items" },
     ],
     defaultIndustryModules: [
       "decimal_units",
@@ -357,11 +364,12 @@ export const BUSINESS_CATEGORY_REGISTRY: readonly BusinessCategoryDefinition[] =
       { key: "hsn_code", label: "HSN Code", placeholder: "8517" },
     ],
     defaultStarterProductCategories: [
-      { name: "Smartphones & Tablets", description: "Phones, tablets & SIM devices" },
-      { name: "Watches & Wearables", description: "Analog watches, smartwatches & bands" },
-      { name: "Audio & Accessories", description: "Earbuds, chargers, cables & cases" },
-      { name: "Home Appliances", description: "TVs, laptops & kitchen electronics" },
-      { name: "Spares & Services", description: "Screen guards, batteries & repair jobs" },
+      { name: "Smartphones", description: "Android phones, iPhones & feature phones" },
+      { name: "Accessories", description: "Cases, screen guards, cables & mounts" },
+      { name: "Chargers", description: "Fast adapters, GaN chargers & power banks" },
+      { name: "Computers", description: "Laptops, desktops, monitors & peripherals" },
+      { name: "Smart Watches", description: "Smartwatches, fitness bands & wristwear" },
+      { name: "Audio Devices", description: "Earbuds, headphones, speakers & mics" },
     ],
     defaultIndustryModules: [
       "serial_imei_tracking",
@@ -724,11 +732,12 @@ export const BUSINESS_CATEGORY_REGISTRY: readonly BusinessCategoryDefinition[] =
       { key: "mrp", label: "MRP", placeholder: "35.00" },
     ],
     defaultStarterProductCategories: [
-      { name: "Tablets & Capsules", description: "Prescription & chronic care strips" },
-      { name: "Syrups & Liquids", description: "Suspensions, tonics & oral solutions" },
-      { name: "Injections & Drops", description: "Ampoules, eye/ear drops & inhalers" },
-      { name: "OTC & Wellness", description: "Vitamins, baby care & nutrition" },
-      { name: "Surgical & First Aid", description: "Bandages, gloves, masks & devices" },
+      { name: "Tablets", description: "Prescription & OTC tablet strips" },
+      { name: "Capsules", description: "Antibiotic, vitamin & specialty capsules" },
+      { name: "Syrups", description: "Pediatric, cough & general oral liquids" },
+      { name: "First Aid", description: "Bandages, antiseptics, dressings & tapes" },
+      { name: "Medical Devices", description: "Thermometers, BP monitors, glucometers & nebulizers" },
+      { name: "Healthcare Products", description: "Supplements, wellness, baby & elder care" },
     ],
     defaultIndustryModules: [
       "fefo_batch_expiry",
@@ -748,6 +757,60 @@ export const BUSINESS_CATEGORY_REGISTRY: readonly BusinessCategoryDefinition[] =
       ],
     },
     legacyNames: ["Pharmacy"],
+  },
+  {
+    slug: "dental_clinic",
+    displayName: "Dental Clinic",
+    description: "Dental clinics, oral care centers, consumables & clinical supplies",
+    icon: "Stethoscope",
+    exampleBusinessName: "e.g. SmileCare Dental Studio",
+    exampleSkuPlaceholder: "e.g. DNT-COMP-A2",
+    exampleProductPlaceholder: "e.g. Nano-Hybrid Composite Syringe A2",
+    suggestedInvoicePrefix: "DNT",
+    defaultProductUnit: "pcs",
+    supportedUnits: ["pcs", "box", "pack", "kit", "ml"],
+    defaultInventoryCapabilities: {
+      trackStock: true,
+      allowDecimalQuantity: false,
+      supportVariants: true,
+      supportBatchExpiry: true,
+      supportSerialNumbers: false,
+      supportWeightBased: false,
+      defaultLowStockThreshold: 5,
+    },
+    defaultProductAttributes: [
+      { key: "manufacturer", label: "Brand / Manufacturer", placeholder: "3M, Dentsply, Septodont" },
+      { key: "batch_no", label: "Lot / Batch No", placeholder: "LOT-2026-08" },
+      { key: "expiry_date", label: "Expiry Date", placeholder: "MM/YYYY" },
+      { key: "sterile_status", label: "Sterilization Grade", placeholder: "Autoclavable / Single-use" },
+    ],
+    defaultStarterProductCategories: [
+      { name: "Dental Instruments", description: "Handpieces, mirrors, scalers & forceps" },
+      { name: "Dental Consumables", description: "Gloves, cotton rolls, syringes & bibs" },
+      { name: "Dental Materials", description: "Composites, cements, impression & restorative materials" },
+      { name: "Medicines", description: "Antibiotics, analgesics, gels & prescription drugs" },
+      { name: "PPE & Safety", description: "Masks, face shields, gowns & protective eyewear" },
+      { name: "Sterilization Supplies", description: "Autoclave pouches, disinfectants & biological indicators" },
+      { name: "Oral Care Products", description: "Toothbrushes, mouthwashes, floss & desensitizing pastes" },
+    ],
+    defaultIndustryModules: [
+      "fefo_batch_expiry",
+      "schedule_register",
+      "exchanges_returns",
+      "gst_slabs",
+    ],
+    defaultDashboardConfig: {
+      terminalSubtitle: "Dental Clinic Billing & Supply Desk",
+      primarySalesLabel: "Today's Clinical & Supply Billing",
+      requireCustomerPhoneAtPos: true,
+      recommendedWidgets: [
+        "sales_summary",
+        "expiring_batches_30d",
+        "low_stock_alerts",
+        "recent_invoices",
+      ],
+    },
+    legacyNames: ["Dental Clinic", "Dental", "Dental & Oral Care"],
   },
   {
     slug: "wholesale_distribution",
@@ -924,4 +987,11 @@ export function resolveBusinessCategory(input: {
   }
 
   return BUSINESS_CATEGORY_MAP.other_retail;
+}
+
+export function getStarterCategoriesForBusiness(input: {
+  categorySlug?: string | null;
+  category?: string | null;
+}): readonly StarterProductCategory[] {
+  return resolveBusinessCategory(input).defaultStarterProductCategories;
 }

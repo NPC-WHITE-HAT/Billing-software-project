@@ -22,10 +22,15 @@ function loadTypeScript(relativePath, mocks = {}) {
     fileName: filename,
   });
   const loadedModule = { exports: {} };
-  const mockedRequire = (specifier) =>
-    Object.prototype.hasOwnProperty.call(mocks, specifier)
-      ? mocks[specifier]
-      : require(specifier);
+  const mockedRequire = (specifier) => {
+    if (Object.prototype.hasOwnProperty.call(mocks, specifier)) {
+      return mocks[specifier];
+    }
+    if (specifier === "@/lib/revalidation") {
+      return loadTypeScript("src/lib/revalidation.ts", mocks);
+    }
+    return require(specifier);
+  };
 
   new Function("require", "module", "exports", outputText)(
     mockedRequire,
@@ -799,6 +804,89 @@ test("public invoice access security and WhatsApp integration", async (t) => {
       } else {
         process.env.NEXT_PUBLIC_APP_URL = originalAppUrl;
       }
+    }
+  });
+
+  await t.test("InvoiceSuccessModal exposes Cloud API dispatch only when configured", async () => {
+    const fetchCalls = [];
+    const previousFetch = global.fetch;
+    global.fetch = async (url, init) => {
+      fetchCalls.push({ url, init });
+      return {
+        ok: true,
+        json: async () => ({ success: true, publicLinkSent: true }),
+      };
+    };
+    try {
+      const modal = loadTypeScript(
+        "src/app/(app)/billing/invoice-success-modal.tsx",
+        {
+          react: { useState: (initial) => [initial, () => {}] },
+          "react/jsx-runtime": jsxRuntime(),
+          "@/lib/utils": { formatCurrency: (value) => `₹${value}` },
+          "./actions": {
+            issuePublicInvoiceAccessToken: async () => ({
+              success: true,
+              urlPath: "/i/" + "C".repeat(43),
+              expiresAt: "2027-05-27T09:59:00.000Z",
+            }),
+          },
+          "lucide-react": {
+            CheckCircle2: "CheckCircle2",
+            Printer: "Printer",
+            MessageSquare: "MessageSquare",
+            ArrowRight: "ArrowRight",
+            FileText: "FileText",
+            ArrowLeft: "ArrowLeft",
+            X: "X",
+          },
+          "next/link": { __esModule: true, default: "Link" },
+        }
+      );
+
+      const unconfiguredTree = modal.default({
+        isOpen: true,
+        onClose() {},
+        invoiceId,
+        invoiceNumber: "INV-000123",
+        grandTotal: 1180,
+        customerPhone: "9000000000",
+        customerName: "Invoice Recipient",
+        whatsappConfigured: false,
+      });
+      const missingButton = findElement(
+        unconfiguredTree,
+        (el) =>
+          el.type === "button" &&
+          treeText(el.props.children).includes("Auto-Send PDF")
+      );
+      assert.equal(missingButton, null);
+
+      const configuredTree = modal.default({
+        isOpen: true,
+        onClose() {},
+        invoiceId,
+        invoiceNumber: "INV-000123",
+        grandTotal: 1180,
+        customerPhone: "9000000000",
+        customerName: "Invoice Recipient",
+        whatsappConfigured: true,
+        hasCustomerRecord: false,
+      });
+      const cloudButton = findElement(
+        configuredTree,
+        (el) =>
+          el.type === "button" &&
+          treeText(el.props.children).includes("Auto-Send PDF")
+      );
+      assert.ok(cloudButton);
+      await cloudButton.props.onClick();
+      assert.equal(fetchCalls.length, 1);
+      assert.equal(fetchCalls[0].url, "/api/whatsapp/send");
+      assert.equal(fetchCalls[0].init.method, "POST");
+      assert.equal(fetchCalls[0].init.body, JSON.stringify({ invoiceId }));
+    } finally {
+      global.fetch = previousFetch;
     }
   });
 

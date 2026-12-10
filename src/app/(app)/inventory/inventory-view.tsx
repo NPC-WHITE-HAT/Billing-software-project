@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { formatDate } from "@/lib/utils";
 import RestockModal from "./restock-modal";
 import { updateNegativeStockSetting } from "./actions";
@@ -13,8 +14,10 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   ShieldAlert,
+  ShoppingBag,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
@@ -61,6 +64,8 @@ interface Props {
   allowNegativeStock: boolean;
   userRole: string;
   timezone?: string;
+  initialSearch?: string;
+  initialTab?: string;
 }
 
 const PAGE_SIZE = 20;
@@ -71,10 +76,14 @@ export default function InventoryView({
   allowNegativeStock: initialAllowNeg,
   userRole,
   timezone,
+  initialSearch = "",
+  initialTab,
 }: Props) {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"levels" | "movements">("levels");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState<"levels" | "movements">(() =>
+    initialTab === "movements" ? "movements" : "levels"
+  );
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [selectedProduct, setSelectedProduct] =
     useState<InventoryProduct | null>(null);
@@ -169,65 +178,34 @@ export default function InventoryView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Total In-Stock Units
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--brand-subtle)] text-[#2563EB]">
-                <Boxes className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 font-mono text-2xl font-semibold text-[var(--foreground)] tabular-nums">
-              {totalUnits}
-            </div>
-            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
-              Across {products.length} product SKUs
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Total In-Stock Units"
+          value={totalUnits}
+          tone="brand"
+          icon={<Boxes className="h-4 w-4" />}
+          detail={`Across ${products.length} product SKUs`}
+        />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Low Stock Alerts
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--warning-subtle)] text-[#D97706]">
-                <AlertTriangle className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 font-mono text-2xl font-semibold text-[#D97706] tabular-nums">
-              {lowStockCount}
-            </div>
-            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
-              Below safety threshold
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Low Stock Alerts"
+          value={lowStockCount}
+          tone="warning"
+          valueClassName="text-[#D97706]"
+          icon={<AlertTriangle className="h-4 w-4" />}
+          detail="Below safety threshold"
+        />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wider text-[var(--slate-secondary)]">
-                Out of Stock
-              </span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--danger-subtle)] text-[#DC2626]">
-                <XCircle className="h-4 w-4" />
-              </div>
-            </div>
-            <div className="mt-3 font-mono text-2xl font-semibold text-[#DC2626] tabular-nums">
-              {outOfStockCount}
-            </div>
-            <div className="mt-1 text-xs text-[var(--slate-secondary)]">
-              Immediate restock needed
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Out of Stock"
+          value={outOfStockCount}
+          tone="danger"
+          valueClassName="text-[#DC2626]"
+          icon={<XCircle className="h-4 w-4" />}
+          detail="Immediate restock needed"
+        />
 
         <Card>
           <CardContent className="p-5">
@@ -330,10 +308,20 @@ export default function InventoryView({
                     return (
                       <TableRow key={p.id}>
                         <TableCell className="font-medium">
-                          {p.name}
+                          <Link
+                            href={`/products?q=${encodeURIComponent(p.sku)}`}
+                            className="hover:text-[var(--brand-text)] hover:underline"
+                          >
+                            {p.name}
+                          </Link>
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-[#2563EB]">
-                          {p.sku}
+                        <TableCell className="font-mono text-xs text-[var(--brand-text)]">
+                          <Link
+                            href={`/products?q=${encodeURIComponent(p.sku)}`}
+                            className="hover:underline"
+                          >
+                            {p.sku}
+                          </Link>
                         </TableCell>
                         <TableCell className="text-xs text-[var(--slate-secondary)]">
                           {p.category_name || "General"}
@@ -354,14 +342,24 @@ export default function InventoryView({
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenRestock(p)}
-                            leftIcon={<PlusCircle className="h-3.5 w-3.5 text-[#2563EB]" />}
-                          >
-                            Adjust
-                          </Button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              href={`/purchases?action=new&productId=${encodeURIComponent(p.id)}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+                              title="Record purchase order for this product"
+                            >
+                              <ShoppingBag className="h-3.5 w-3.5 text-[#16A34A]" />
+                              <span>Order</span>
+                            </Link>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenRestock(p)}
+                              leftIcon={<PlusCircle className="h-3.5 w-3.5 text-[var(--brand-text)]" />}
+                            >
+                              Adjust
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

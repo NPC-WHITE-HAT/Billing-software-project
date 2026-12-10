@@ -19,7 +19,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main className="public-auth flex min-h-screen flex-col justify-center bg-[var(--background)] px-4 py-8 text-[var(--foreground)] selection:bg-[#2563EB] selection:text-white sm:px-6 sm:py-12 lg:px-8">
+    <main className="public-auth flex min-h-screen flex-col justify-center bg-[var(--background)] px-4 py-8 text-[var(--foreground)] selection:bg-[#7C3AED] selection:text-white sm:px-6 sm:py-12 lg:px-8">
       <div className="mx-auto w-full max-w-5xl">
         <OnboardingForm userEmail={user.email || ""} />
       </div>

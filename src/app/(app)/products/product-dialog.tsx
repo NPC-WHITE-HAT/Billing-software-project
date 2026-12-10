@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { createProduct, updateProduct, createCategory } from "./actions";
-import { AlertCircle, Plus } from "lucide-react";
+import { createProduct, updateProduct } from "./actions";
+import { createCategory, type CategoryRecord } from "./category-actions";
+import { AlertCircle, Layers, Plus } from "lucide-react";
 import {
   resolveBusinessCategory,
   type BusinessCategorySlug,
@@ -18,10 +19,8 @@ import { FormField, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
-export interface CategoryOption {
-  id: string;
-  name: string;
-}
+export type CategoryOption = Pick<CategoryRecord, "id" | "name"> &
+  Partial<CategoryRecord>;
 
 export interface ProductItem {
   id: string;
@@ -41,7 +40,9 @@ interface Props {
   categories: CategoryOption[];
   currency?: string;
   categorySlug?: BusinessCategorySlug;
-  onCategoryAdded?: (newCat: CategoryOption) => void;
+  canManageCategories?: boolean;
+  onCategoryAdded?: (newCat: CategoryRecord) => void;
+  onOpenCategoryManager?: () => void;
 }
 
 function ProductFormInner({
@@ -49,15 +50,19 @@ function ProductFormInner({
   categories,
   currency = "INR",
   categorySlug,
+  canManageCategories = true,
   onClose,
   onCategoryAdded,
+  onOpenCategoryManager,
 }: {
   productToEdit?: ProductItem | null;
   categories: CategoryOption[];
   currency?: string;
   categorySlug?: BusinessCategorySlug;
+  canManageCategories?: boolean;
   onClose: () => void;
-  onCategoryAdded?: (newCat: CategoryOption) => void;
+  onCategoryAdded?: (newCat: CategoryRecord) => void;
+  onOpenCategoryManager?: () => void;
 }) {
   const isEditing = Boolean(productToEdit);
   const { toast } = useToast();
@@ -211,13 +216,15 @@ function ProductFormInner({
               >
                 Category
               </label>
-              <button
-                type="button"
-                onClick={() => setIsCreatingCat(!isCreatingCat)}
-                className="inline-flex items-center gap-0.5 text-xs font-medium text-[#2563EB] hover:underline cursor-pointer"
-              >
-                <Plus className="h-3 w-3" /> New
-              </button>
+              {canManageCategories && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingCat(!isCreatingCat)}
+                  className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> New
+                </button>
+              )}
             </div>
 
             {isCreatingCat ? (
@@ -245,6 +252,36 @@ function ProductFormInner({
                 >
                   Cancel
                 </Button>
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/60 px-3 py-2 text-xs text-[var(--slate-secondary)] space-y-1.5">
+                <div className="flex items-center gap-1.5 font-medium text-[var(--foreground)]">
+                  <Layers className="h-3.5 w-3.5 text-[var(--brand-text)]" />
+                  <span>No {categoryDef.displayName} categories yet</span>
+                </div>
+                {canManageCategories && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingCat(true)}
+                      className="font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                    >
+                      + Create custom
+                    </button>
+                    {onOpenCategoryManager && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenCategoryManager();
+                        }}
+                        className="font-medium text-[var(--brand-text)] hover:underline cursor-pointer"
+                      >
+                        Manage / Restore defaults
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <Select
@@ -358,18 +395,22 @@ export default function ProductDialog({
   categories,
   currency,
   categorySlug,
+  canManageCategories = true,
   onCategoryAdded,
+  onOpenCategoryManager,
 }: Props) {
   return (
     <Dialog open={isOpen} onClose={onClose} maxWidthClass="max-w-lg">
       <ProductFormInner
-        key={productToEdit?.id || "new-product"}
+        key={`${productToEdit?.id || "new-product"}-${categories.length}`}
         productToEdit={productToEdit}
         categories={categories}
         currency={currency}
         categorySlug={categorySlug}
+        canManageCategories={canManageCategories}
         onClose={onClose}
         onCategoryAdded={onCategoryAdded}
+        onOpenCategoryManager={onOpenCategoryManager}
       />
     </Dialog>
   );

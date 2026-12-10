@@ -1,13 +1,16 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentBusinessContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ErrorState, PageHeader } from "@/components/ui/states";
 import ReportsView, {
   CustomerOption,
+  ExpenseReportItem,
   InvoiceReportItem,
   InvoiceReportLineItem,
   PaymentReportItem,
   ProductOption,
+  PurchaseReportItem,
   StockReportItem,
 } from "./reports-view";
 
@@ -41,7 +44,23 @@ async function fetchAllPages<T>(
   }
 }
 
-export default async function ReportsPage() {
+function isMissingTableError(message: string | null | undefined): boolean {
+  return Boolean(
+    message &&
+      (/could not find the table/i.test(message) || /PGRST205/i.test(message))
+  );
+}
+
+interface ReportsPageProps {
+  searchParams?: Promise<{
+    tab?: string;
+    customerId?: string;
+    productId?: string;
+  }>;
+}
+
+export default async function ReportsPage({ searchParams }: ReportsPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
   const context = await getCurrentBusinessContext();
   if (!context) {
     redirect("/onboarding");
@@ -50,61 +69,90 @@ export default async function ReportsPage() {
   const supabase = await createClient();
   const businessId = context.business.id;
 
-  const [invoiceResult, itemResult, paymentResult, customerResult, productResult] =
-    await Promise.all([
-      fetchAllPages((from, to) =>
-        supabase
-          .from("invoices")
-          .select(
-            "id, invoice_number, customer_id, customer_name_snapshot, customer_phone_snapshot, subtotal, discount_amount, tax_amount, grand_total, payment_status, created_at"
-          )
-          .eq("business_id", businessId)
-          .eq("status", "completed")
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllPages((from, to) =>
-        supabase
-          .from("invoice_items")
-          .select(
-            "id, invoice_id, product_id, product_name_snapshot, sku_snapshot, quantity, unit_price, total_price, invoice:invoices!inner(business_id)"
-          )
-          .eq("invoice.business_id", businessId)
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllPages((from, to) =>
-        supabase
-          .from("payments")
-          .select("id, invoice_id, payment_method, amount, paid_at, created_at")
-          .eq("business_id", businessId)
-          .order("paid_at", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllPages((from, to) =>
-        supabase
-          .from("customers")
-          .select("id, name, phone")
-          .eq("business_id", businessId)
-          .order("name", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllPages((from, to) =>
-        supabase
-          .from("products")
-          .select(
-            "id, name, sku, stock_quantity, selling_price, purchase_price, low_stock_threshold, is_active"
-          )
-          .eq("business_id", businessId)
-          .order("name", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-    ]);
+  const [
+    invoiceResult,
+    itemResult,
+    paymentResult,
+    customerResult,
+    productResult,
+    purchaseResult,
+    expenseResult,
+  ] = await Promise.all([
+    fetchAllPages((from, to) =>
+      supabase
+        .from("invoices")
+        .select(
+          "id, invoice_number, customer_id, customer_name_snapshot, customer_phone_snapshot, subtotal, discount_amount, tax_amount, grand_total, payment_status, created_at"
+        )
+        .eq("business_id", businessId)
+        .eq("status", "completed")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("invoice_items")
+        .select(
+          "id, invoice_id, product_id, product_name_snapshot, sku_snapshot, quantity, unit_price, total_price, invoice:invoices!inner(business_id)"
+        )
+        .eq("invoice.business_id", businessId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("payments")
+        .select("id, invoice_id, payment_method, amount, paid_at, created_at")
+        .eq("business_id", businessId)
+        .order("paid_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("customers")
+        .select("id, name, phone")
+        .eq("business_id", businessId)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("products")
+        .select(
+          "id, name, sku, stock_quantity, selling_price, purchase_price, low_stock_threshold, is_active"
+        )
+        .eq("business_id", businessId)
+        .order("name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("purchases")
+        .select(
+          "id, purchase_number, purchase_date, supplier_id, subtotal, discount_amount, tax_amount, grand_total, amount_paid, payment_status, status, supplier:suppliers(name)"
+        )
+        .eq("business_id", businessId)
+        .order("purchase_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("expenses")
+        .select(
+          "id, category, amount, expense_date, payment_method, description, reference"
+        )
+        .eq("business_id", businessId)
+        .order("expense_date", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+  ]);
 
   const queryError = [
     invoiceResult.error,
@@ -220,17 +268,88 @@ export default async function ReportsPage() {
       low_stock_threshold: Number(product.low_stock_threshold || 0),
     }));
 
+  const purchaseRows = isMissingTableError(purchaseResult.error)
+    ? []
+    : purchaseResult.data;
+  const expenseRows = isMissingTableError(expenseResult.error)
+    ? []
+    : expenseResult.data;
+
+  const purchases: PurchaseReportItem[] = (purchaseRows || []).map((row) => {
+    const raw = row as Record<string, unknown>;
+    const rel = raw.supplier as
+      | { name?: string }
+      | Array<{ name?: string }>
+      | null;
+    const supplierName = Array.isArray(rel)
+      ? rel[0]?.name || "Unknown Supplier"
+      : rel?.name || "Unknown Supplier";
+    return {
+      id: String(raw.id),
+      purchase_number: String(raw.purchase_number),
+      purchase_date: String(raw.purchase_date),
+      supplier_name: supplierName,
+      grand_total: Number(raw.grand_total || 0),
+      amount_paid: Number(raw.amount_paid || 0),
+      payment_status: String(raw.payment_status || "unpaid"),
+      status: String(raw.status || "received"),
+    };
+  });
+
+  const expenses: ExpenseReportItem[] = (expenseRows || []).map((row) => {
+    const raw = row as Record<string, unknown>;
+    return {
+      id: String(raw.id),
+      category: String(raw.category || "Miscellaneous"),
+      amount: Number(raw.amount || 0),
+      expense_date: String(raw.expense_date),
+      payment_method: String(raw.payment_method || "cash"),
+      description: raw.description ? String(raw.description) : null,
+      reference: raw.reference ? String(raw.reference) : null,
+    };
+  });
+
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader
         title="Reports & Analytics"
-        description="Filter sales, review financial performance, and export matching records"
+        description="Filter sales, purchases, expenses, and inventory performance with live module links"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/billing"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              POS Terminal
+            </Link>
+            <Link
+              href="/purchases"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Purchases
+            </Link>
+            <Link
+              href="/expenses"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Expenses
+            </Link>
+            <Link
+              href="/inventory"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-muted)]"
+            >
+              Inventory
+            </Link>
+          </div>
+        }
       />
 
       <ReportsView
         invoices={invoices}
         invoiceItems={invoiceItems}
         payments={payments}
+        purchases={purchases}
+        expenses={expenses}
         customers={Array.from(customerMap.values()).sort((a, b) =>
           a.name.localeCompare(b.name)
         )}
@@ -240,6 +359,9 @@ export default async function ReportsPage() {
         stockReport={stockReport}
         currency={context.business.currency}
         timezone={context.business.timezone}
+        initialTab={resolvedParams.tab}
+        initialCustomerId={resolvedParams.customerId}
+        initialProductId={resolvedParams.productId}
       />
     </div>
   );

@@ -110,13 +110,13 @@ export default function Sidebar({
   }
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[var(--surface)] text-[var(--foreground)]">
+    <div className="flex h-full flex-col justify-between bg-[var(--sidebar-bg)] text-[var(--sidebar-text)]">
       {/* Top Brand + Category + Navigation */}
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Brand Header */}
         <div
           className={cn(
-            "flex items-center border-b border-[var(--border)] px-4 py-3.5",
+            "flex items-center border-b border-[var(--sidebar-border)] px-4 py-3.5",
             collapsed ? "justify-center" : "justify-between gap-2"
           )}
         >
@@ -125,7 +125,7 @@ export default function Sidebar({
             onClick={onNavigate}
             className="flex min-w-0 items-center gap-2.5"
           >
-            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)]">
               <Image
                 src="/logo.jpg"
                 alt="QELANTO"
@@ -136,10 +136,10 @@ export default function Sidebar({
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#A78BFA]">
                   QELANTO
                 </div>
-                <div className="max-w-[140px] truncate text-sm font-semibold text-[var(--foreground)]">
+                <div className="max-w-[140px] truncate text-sm font-semibold text-[#F4F2FA]">
                   {business.name}
                 </div>
               </div>
@@ -152,7 +152,7 @@ export default function Sidebar({
               onClick={onToggleCollapse}
               title="Collapse sidebar"
               aria-label="Collapse sidebar"
-              className="hidden rounded-lg p-1.5 text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] lg:inline-flex cursor-pointer"
+              className="hidden rounded-lg p-1.5 text-[var(--sidebar-muted)] transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[#F4F2FA] lg:inline-flex cursor-pointer"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -161,24 +161,24 @@ export default function Sidebar({
 
         {/* Business Category Badge */}
         {!collapsed ? (
-          <div className="border-b border-[var(--border)] px-4 py-2.5">
-            <div className="flex items-center gap-2 rounded-lg bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs font-medium text-[var(--slate-secondary)]">
+          <div className="border-b border-[var(--sidebar-border)] px-4 py-2.5">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)]/80 px-2.5 py-1.5 text-xs font-medium text-[#E7E4EF]">
               <CategoryIcon
                 name={resolvedCategory.icon}
-                className="h-3.5 w-3.5 shrink-0 text-[#2563EB]"
+                className="h-3.5 w-3.5 shrink-0 text-[#A78BFA]"
               />
               <span className="truncate">{resolvedCategory.displayName}</span>
             </div>
           </div>
         ) : (
           onToggleCollapse && (
-            <div className="flex justify-center border-b border-[var(--border)] py-2">
+            <div className="flex justify-center border-b border-[var(--sidebar-border)] py-2">
               <button
                 type="button"
                 onClick={onToggleCollapse}
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
-                className="rounded-lg p-1.5 text-[var(--slate-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)] cursor-pointer"
+                className="rounded-lg p-1.5 text-[var(--sidebar-muted)] transition-colors hover:bg-[var(--sidebar-hover)] hover:text-[#F4F2FA] cursor-pointer"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -194,7 +194,7 @@ export default function Sidebar({
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="space-y-1">
               {!collapsed && (
-                <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--slate-secondary)]">
+                <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--sidebar-muted)]">
                   {group.label}
                 </div>
               )}
@@ -218,15 +218,15 @@ export default function Sidebar({
                         ? "justify-center p-2.5"
                         : "justify-between gap-2.5 px-2.5 py-2",
                       isActive
-                        ? "bg-[#2563EB] text-white shadow-2xs"
-                        : "text-[var(--slate-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                        ? "bg-[#7C3AED] text-white shadow-xs"
+                        : "text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-surface)]/80 hover:text-[#F4F2FA]"
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Icon
                         className={cn(
                           "h-4 w-4 shrink-0",
-                          isActive ? "text-white" : "text-[var(--slate-secondary)]"
+                          isActive ? "text-white" : "text-[#A78BFA]/85"
                         )}
                       />
                       {!collapsed && <span className="truncate">{item.label}</span>}
@@ -236,8 +236,8 @@ export default function Sidebar({
                         className={cn(
                           "rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold",
                           isActive
-                            ? "bg-blue-700 text-blue-100"
-                            : "border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--slate-secondary)]"
+                            ? "bg-[#5B21B6] text-[#F4F2FA]"
+                            : "border border-[var(--sidebar-border)] bg-[var(--sidebar-surface)] text-[#A78BFA]"
                         )}
                       >
                         {item.badge}
@@ -252,24 +252,24 @@ export default function Sidebar({
       </div>
 
       {/* User Card & Sign Out */}
-      <div className="border-t border-[var(--border)] bg-[var(--surface-muted)]/50 p-3">
+      <div className="border-t border-[var(--sidebar-border)] bg-[var(--sidebar-surface)]/45 p-3">
         {collapsed ? (
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="flex w-full items-center justify-center rounded-lg p-2 text-[var(--slate-secondary)] transition-colors hover:bg-[var(--danger-subtle)] hover:text-[#DC2626] cursor-pointer"
+            className="flex w-full items-center justify-center rounded-lg p-2 text-[var(--sidebar-muted)] transition-colors hover:bg-[#DC2626]/20 hover:text-red-300 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-semibold text-[var(--foreground)]">
+              <div className="truncate text-xs font-semibold text-[#F4F2FA]">
                 {user.fullName}
               </div>
-              <div className="truncate text-[11px] capitalize text-[var(--slate-secondary)]">
+              <div className="truncate text-[11px] capitalize text-[var(--sidebar-muted)]">
                 {role} &bull; {user.email}
               </div>
             </div>
@@ -278,7 +278,7 @@ export default function Sidebar({
               onClick={handleLogout}
               title="Sign out"
               aria-label="Sign out"
-              className="rounded-lg p-2 text-[var(--slate-secondary)] transition-colors hover:bg-[var(--danger-subtle)] hover:text-[#DC2626] cursor-pointer"
+              className="rounded-lg p-2 text-[var(--sidebar-muted)] transition-colors hover:bg-[#DC2626]/20 hover:text-red-300 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
             </button>

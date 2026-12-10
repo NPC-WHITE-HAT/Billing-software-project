@@ -105,7 +105,7 @@ function LoginForm() {
             <Label htmlFor="login-password">Password</Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-[#2563EB] hover:underline"
+              className="text-xs font-medium text-[var(--brand-text)] hover:underline"
             >
               Forgot password?
             </Link>
@@ -138,7 +138,7 @@ function LoginForm() {
           Need an owner account?{" "}
           <Link
             href="/register"
-            className="font-semibold text-[#2563EB] hover:underline"
+            className="font-semibold text-[var(--brand-text)] hover:underline"
           >
             Register your business
           </Link>
